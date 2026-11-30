@@ -1,9 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using EquipmentBorrowing.Desktop.Views;
 using System.Threading.Tasks;
-using static System.Net.Mime.MediaTypeNames;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace EquipmentBorrowing.Desktop.ViewModels;
 
@@ -53,19 +50,20 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ShowEquipment()
+    private async Task ShowEquipmentAsync()
     {
+        // Show the page first, then reload so newly added students and
+        // equipment appear without any extra clicking.
         CurrentView = EquipmentView;
+        await EquipmentView.ReloadOnOpenAsync();
     }
 
     [RelayCommand]
     private async Task ShowBorrowingsAsync()
     {
-        // Refresh the borrowing list every time the user opens
-        // the Active Borrowings page.
-        await BorrowingsView.LoadBorrowingsAsync();
-
+        // Show the page first so its loading bar is visible, then refresh it.
         CurrentView = BorrowingsView;
+        await BorrowingsView.LoadBorrowingsAsync();
     }
 
     [RelayCommand]
@@ -82,4 +80,3 @@ public partial class MainViewModel : ViewModelBase
         await EquipmentManagementView.LoadAsync();
     }
 }
-
