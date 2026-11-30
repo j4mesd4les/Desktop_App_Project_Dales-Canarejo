@@ -1,17 +1,50 @@
 using EquipmentBorrowing.Application.Errors;
 using EquipmentBorrowing.Application.Interfaces;
 using EquipmentBorrowing.Domain;
+using System.Text.RegularExpressions;
 
 namespace EquipmentBorrowing.Application.Services;
 
 public class EquipmentManagementService
 {
+    private const string IdentifierPrefix = "EQ-";
+
+    // Matches identifiers like EQ-001 or EQ-1042. It is applied to the
+    // normalized (trimmed, upper-case) identifier, so "eq-007" counts too.
+    private static readonly Regex IdentifierPattern =
+        new(@"^EQ-(\d+)$", RegexOptions.CultureInvariant);
+
     private readonly IEquipmentRepository _equipment;
 
     public EquipmentManagementService(IEquipmentRepository equipment) => _equipment = equipment;
 
     public Task<IReadOnlyList<Equipment>> GetAllAsync(CancellationToken cancellationToken = default) =>
         _equipment.GetAllAsync(cancellationToken);
+
+    /// <summary>
+    /// Suggests the next free identifier: the highest existing EQ-### number
+    /// plus one (EQ-001 when there is none). It is only a suggestion; staff can
+    /// still type another identifier, and uniqueness is enforced when saving.
+    /// Identifiers that do not match the EQ-### pattern are ignored.
+    /// </summary>
+    public async Task<string> SuggestNextIdentifierAsync(CancellationToken cancellationToken = default)
+    {
+        var items = await _equipment.GetAllAsync(cancellationToken);
+
+        var highest = 0;
+        foreach (var item in items)
+        {
+            var match = IdentifierPattern.Match(item.EquipmentNumberNormalized);
+            if (match.Success
+                && int.TryParse(match.Groups[1].Value, out var number)
+                && number > highest)
+            {
+                highest = number;
+            }
+        }
+
+        return $"{IdentifierPrefix}{highest + 1:D3}";
+    }
 
     public async Task<Equipment> RegisterAsync(
         string equipmentNumber, string name, string type, string? description,

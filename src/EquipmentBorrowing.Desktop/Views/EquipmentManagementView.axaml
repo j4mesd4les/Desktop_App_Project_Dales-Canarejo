@@ -31,7 +31,8 @@
       </Border>
       <StackPanel Grid.Column="1" Spacing="10">
         <TextBlock Text="Equipment details" FontWeight="SemiBold"/>
-        <TextBox PlaceholderText="Equipment identifier" Text="{Binding EquipmentNumber}"/>
+        <TextBox PlaceholderText="Equipment identifier (for example EQ-009)" Text="{Binding EquipmentNumber}"/>
+        <TextBlock Text="{Binding IdentifierHint}" FontSize="12" Foreground="#667085" TextWrapping="Wrap"/>
         <TextBox PlaceholderText="Name" Text="{Binding Name}"/>
         <TextBox PlaceholderText="Type" Text="{Binding Type}"/>
         <TextBox PlaceholderText="Description (optional)" Text="{Binding Description}" AcceptsReturn="True" MinHeight="70" TextWrapping="Wrap"/>
