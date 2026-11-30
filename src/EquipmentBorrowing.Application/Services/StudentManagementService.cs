@@ -63,8 +63,8 @@ public class StudentManagementService
             ?? throw new StudentNotFoundError($"Student {studentId} no longer exists.");
         if (student.IsAllowedToBorrow == isAllowedToBorrow)
             return student;
+        await _students.SaveEligibilityAsync(studentId, isAllowedToBorrow, cancellationToken);
         student.IsAllowedToBorrow = isAllowedToBorrow;
-        await _students.SaveAsync(student, cancellationToken);
         return student;
     }
 

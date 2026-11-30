@@ -1,3 +1,4 @@
+using EquipmentBorrowing.Application.Errors;
 using EquipmentBorrowing.Application.Interfaces;
 using EquipmentBorrowing.Domain;
 using EquipmentBorrowing.Infrastructure.Persistence;
@@ -54,9 +55,9 @@ public class EfEquipmentRepository : IEquipmentRepository
         await using var context =
             await _contextFactory.CreateDbContextAsync(cancellationToken);
 
-        // The service changes this object (IsAvailable) and hands it back to
-        // SaveAsync, where it is written to the database. The context that
-        // loads it is disposed right here, so tracking it would do nothing.
+        // The management service changes descriptive fields on this object and
+        // hands it back to SaveAsync. The context that loads it is disposed
+        // right here, so tracking it would do nothing.
         // The tracked update happens inside SaveAsync.
         return await context.Equipment
             .AsNoTracking()
@@ -73,20 +74,19 @@ public class EfEquipmentRepository : IEquipmentRepository
         // Tracking IS wanted here: we load the stored row with tracking on,
         // copy the new values onto it, and EF compares old and new to work
         // out what changed. SaveChanges then sends an UPDATE for only the
-        // changed columns (for a borrow, just IsAvailable).
+        // changed columns.
         var existing = await context.Equipment
             .FirstOrDefaultAsync(e => e.Id == equipment.Id, cancellationToken);
 
         if (existing is null)
-        {
-            // Same behaviour as the in-memory version, which added the item
-            // if it was not already stored.
-            context.Equipment.Add(equipment);
-        }
-        else
-        {
-            context.Entry(existing).CurrentValues.SetValues(equipment);
-        }
+            throw new EquipmentNotFoundError("The selected equipment no longer exists.");
+
+        context.Entry(existing).CurrentValues.SetValues(equipment);
+
+        // This save is for descriptive edits only. The caller's availability
+        // value may be out of date, so it is never written: only checkout and
+        // return change availability (BR-07, BR-10).
+        context.Entry(existing).Property(e => e.IsAvailable).IsModified = false;
 
         await context.SaveChangesAsync(cancellationToken);
     }

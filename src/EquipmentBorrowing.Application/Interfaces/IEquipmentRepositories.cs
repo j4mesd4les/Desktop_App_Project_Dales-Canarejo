@@ -21,7 +21,11 @@ public interface IStudentRepository
 
     Task AddAsync(Student student, CancellationToken cancellationToken = default);
 
+    // Saves descriptive details only; eligibility has its own method below.
     Task SaveAsync(Student student, CancellationToken cancellationToken = default);
+
+    Task SaveEligibilityAsync(int studentId, bool isAllowedToBorrow,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IEquipmentRepository

@@ -248,7 +248,10 @@ public class EfBorrowingRepository : IBorrowingRepository
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         try
         {
-            var borrowing = await context.Borrowings.FirstOrDefaultAsync(b => b.Id == borrowingId, cancellationToken)
+            // Lock the borrowing row BEFORE checking its status. A second return
+            // of the same borrowing waits here, then reads the saved result and
+            // is rejected (BR-15).
+            var borrowing = await context.Borrowings.FromSqlInterpolated($"SELECT * FROM \"Borrowings\" WHERE \"Id\" = {borrowingId} FOR UPDATE").SingleOrDefaultAsync(cancellationToken)
                 ?? throw new BorrowingNotFoundError($"Borrowing {borrowingId} does not exist.");
             if (borrowing.Status != BorrowingStatus.Active) throw new BorrowingAlreadyReturnedError("This borrowing was already returned.");
             if (returnedOn.Date < borrowing.BorrowedOn.Date) throw new InvalidOperationException("Return date cannot be before checkout.");

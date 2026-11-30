@@ -56,6 +56,13 @@ public class InMemoryStudentRepository : IStudentRepository
         _students[student.Id] = student;
         return Task.CompletedTask;
     }
+
+    public Task SaveEligibilityAsync(int studentId, bool isAllowedToBorrow,
+        CancellationToken cancellationToken = default)
+    {
+        _students[studentId].IsAllowedToBorrow = isAllowedToBorrow;
+        return Task.CompletedTask;
+    }
 }
 
 public class InMemoryEquipmentRepository : IEquipmentRepository

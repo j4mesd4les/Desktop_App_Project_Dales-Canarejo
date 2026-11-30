@@ -1,3 +1,4 @@
+using EquipmentBorrowing.Application.Errors;
 using EquipmentBorrowing.Application.Interfaces;
 using EquipmentBorrowing.Domain;
 using EquipmentBorrowing.Infrastructure.Persistence;
@@ -77,9 +78,27 @@ public class EfStudentRepository : IStudentRepository
         var existing = await context.Students.FirstOrDefaultAsync(
             s => s.Id == student.Id, cancellationToken);
         if (existing is null)
-            throw new InvalidOperationException("The selected student no longer exists.");
+            throw new StudentNotFoundError("The selected student no longer exists.");
 
         context.Entry(existing).CurrentValues.SetValues(student);
+
+        // This save is for descriptive edits only. The caller's eligibility
+        // value may be out of date, so it is never written here (BR-03).
+        context.Entry(existing).Property(s => s.IsAllowedToBorrow).IsModified = false;
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SaveEligibilityAsync(int studentId, bool isAllowedToBorrow,
+        CancellationToken cancellationToken = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
+        var existing = await context.Students.FirstOrDefaultAsync(
+            s => s.Id == studentId, cancellationToken);
+        if (existing is null)
+            throw new StudentNotFoundError("The selected student no longer exists.");
+
+        existing.IsAllowedToBorrow = isAllowedToBorrow;
         await context.SaveChangesAsync(cancellationToken);
     }
 }
