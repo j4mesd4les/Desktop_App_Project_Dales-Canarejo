@@ -6,8 +6,6 @@ namespace EquipmentBorrowing.Application.Services;
 
 public class BorrowEquipmentService
 {
-    private const int MaxActiveBorrowings = 3;
-
     private readonly IStudentRepository _students;
     private readonly IEquipmentRepository _equipment;
     private readonly IBorrowingRepository _borrowings;
@@ -40,7 +38,7 @@ public class BorrowEquipmentService
         var equipment = await _equipment.GetByIdAsync(equipmentId, cancellationToken);
         if (equipment is null) throw new EquipmentNotFoundError($"Equipment {equipmentId} does not exist.");
         if (!equipment.IsAvailable) throw new EquipmentNotAvailableError("This equipment is not available.");
-        if (await _borrowings.CountActiveForStudentAsync(studentId, cancellationToken) >= MaxActiveBorrowings)
+        if (await _borrowings.CountActiveForStudentAsync(studentId, cancellationToken) >= BorrowingRules.MaxActiveBorrowings)
             throw new BorrowingLimitExceededError("This student already has three active items.");
 
         return (await _borrowings.CheckoutAtomicallyAsync(studentId,
@@ -60,7 +58,7 @@ public class BorrowEquipmentService
         var student = await _students.GetByIdAsync(studentId, cancellationToken);
         if (student is null) throw new StudentNotFoundError($"Student {studentId} does not exist.");
         if (!student.IsAllowedToBorrow) throw new StudentNotAllowedToBorrowError("This student is not eligible to borrow.");
-        if (await _borrowings.CountActiveForStudentAsync(studentId, cancellationToken) + equipmentIds.Count > MaxActiveBorrowings)
+        if (await _borrowings.CountActiveForStudentAsync(studentId, cancellationToken) + equipmentIds.Count > BorrowingRules.MaxActiveBorrowings)
             throw new BorrowingLimitExceededError("This checkout would exceed the limit of three active items.");
         foreach (var id in equipmentIds)
         {

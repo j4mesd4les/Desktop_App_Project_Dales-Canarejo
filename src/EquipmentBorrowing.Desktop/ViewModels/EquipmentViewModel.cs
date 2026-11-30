@@ -1,6 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using EquipmentBorrowing.Application.Interfaces;
 using EquipmentBorrowing.Application.Services;
 using EquipmentBorrowing.Domain;
 using System;
@@ -14,8 +13,8 @@ namespace EquipmentBorrowing.Desktop.ViewModels;
 
 public partial class EquipmentViewModel : ViewModelBase
 {
-    private readonly IEquipmentRepository _equipmentRepository;
-    private readonly IStudentRepository _studentRepository;
+    private readonly EquipmentManagementService _equipmentService;
+    private readonly StudentManagementService _studentService;
     private readonly BorrowEquipmentService _borrowService;
 
     // One list for both modes: single borrow (pick a row) and
@@ -93,21 +92,21 @@ public partial class EquipmentViewModel : ViewModelBase
     }
 
     public EquipmentViewModel(
-        IEquipmentRepository equipmentRepository,
+        EquipmentManagementService equipmentService,
         BorrowEquipmentService borrowService,
-        IStudentRepository studentRepository)
+        StudentManagementService studentService)
     {
-        _equipmentRepository = equipmentRepository;
+        _equipmentService = equipmentService;
         _borrowService = borrowService;
-        _studentRepository = studentRepository;
+        _studentService = studentService;
     }
 
     public async Task LoadEquipmentAsync()
     {
         // The filtering is done by the database (WHERE IsAvailable), not here.
         var items = ShowOnlyAvailable
-            ? await _equipmentRepository.GetAvailableAsync()
-            : await _equipmentRepository.GetAllAsync();
+            ? await _equipmentService.GetAvailableAsync()
+            : await _equipmentService.GetAllAsync();
 
         // Keep the user's ticks and selection across a refresh.
         var tickedIds = EquipmentRows.Where(x => x.IsSelected).Select(x => x.Id).ToHashSet();
@@ -144,7 +143,7 @@ public partial class EquipmentViewModel : ViewModelBase
         // Keep the chosen student across a refresh.
         var selectedId = SelectedStudent?.Id;
 
-        var students = await _studentRepository.GetAllAsync();
+        var students = await _studentService.GetAllAsync();
 
         Students.Clear();
 
@@ -335,7 +334,7 @@ public partial class EquipmentViewModel : ViewModelBase
             return;
         }
 
-        if (ids.Count > 3)
+        if (ids.Count > BorrowingRules.MaxActiveBorrowings)
         {
             Message = "A student can have at most three active items.";
             IsError = true;

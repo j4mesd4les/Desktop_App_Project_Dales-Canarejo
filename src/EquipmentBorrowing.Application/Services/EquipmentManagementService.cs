@@ -21,6 +21,9 @@ public class EquipmentManagementService
     public Task<IReadOnlyList<Equipment>> GetAllAsync(CancellationToken cancellationToken = default) =>
         _equipment.GetAllAsync(cancellationToken);
 
+    public Task<IReadOnlyList<Equipment>> GetAvailableAsync(CancellationToken cancellationToken = default) =>
+        _equipment.GetAvailableAsync(cancellationToken);
+
     /// <summary>
     /// Suggests the next free identifier: the highest existing EQ-### number
     /// plus one (EQ-001 when there is none). It is only a suggestion; staff can

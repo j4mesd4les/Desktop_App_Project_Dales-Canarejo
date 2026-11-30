@@ -1,6 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using EquipmentBorrowing.Application.Interfaces;
 using EquipmentBorrowing.Application.Models;
 using EquipmentBorrowing.Application.Services;
 using EquipmentBorrowing.Domain;
@@ -15,10 +14,8 @@ namespace EquipmentBorrowing.Desktop.ViewModels;
 
 public partial class BorrowingsViewModel : ViewModelBase
 {
-    private readonly IBorrowingRepository _borrowingRepository;
+    private readonly BorrowingQueryService _queryService;
     private readonly ReturnEquipmentService _returnService;
-    private readonly IStudentRepository _studentRepository;
-    private readonly IEquipmentRepository _equipmentRepository;
 
     public ObservableCollection<ActiveBorrowingDetails> Borrowings { get; } = new();
     public ObservableCollection<BorrowingHistoryRecord> History { get; } = new();
@@ -48,15 +45,11 @@ public partial class BorrowingsViewModel : ViewModelBase
     [ObservableProperty] private bool _isError;
 
     public BorrowingsViewModel(
-        IBorrowingRepository borrowingRepository,
-        ReturnEquipmentService returnService,
-        IStudentRepository studentRepository,
-        IEquipmentRepository equipmentRepository)
+        BorrowingQueryService queryService,
+        ReturnEquipmentService returnService)
     {
-        _borrowingRepository = borrowingRepository;
+        _queryService = queryService;
         _returnService = returnService;
-        _studentRepository = studentRepository;
-        _equipmentRepository = equipmentRepository;
     }
 
     /// <summary>Loads the page. Never throws: failures become an error message.</summary>
@@ -86,9 +79,9 @@ public partial class BorrowingsViewModel : ViewModelBase
         var studentId = SelectedHistoryStudent?.Id;
         var equipmentId = SelectedHistoryEquipment?.Id;
 
-        var students = await _studentRepository.GetAllAsync();
-        var equipment = await _equipmentRepository.GetAllAsync();
-        var active = await _borrowingRepository.GetActiveWithDetailsAsync();
+        var students = await _queryService.GetStudentsAsync();
+        var equipment = await _queryService.GetEquipmentAsync();
+        var active = await _queryService.GetActiveAsync();
 
         Students.Clear();
         foreach (var student in students) Students.Add(student);
@@ -113,7 +106,7 @@ public partial class BorrowingsViewModel : ViewModelBase
             ? BorrowingSortField.CheckoutDate
             : BorrowingSortField.ExpectedReturnDate;
 
-        var rows = await _borrowingRepository.SearchAsync(SearchText, status, sort, Descending);
+        var rows = await _queryService.SearchAsync(SearchText, status, sort, Descending);
         ShowRows(rows);
 
         if (showSummary)
@@ -172,7 +165,7 @@ public partial class BorrowingsViewModel : ViewModelBase
         IsLoading = true;
         try
         {
-            var rows = await _borrowingRepository.GetHistoryAsync(
+            var rows = await _queryService.GetHistoryAsync(
                 SelectedHistoryStudent?.Id, SelectedHistoryEquipment?.Id);
             ShowRows(rows);
             Message = rows.Count == 0

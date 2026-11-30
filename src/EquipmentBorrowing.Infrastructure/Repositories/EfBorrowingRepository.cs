@@ -223,7 +223,7 @@ public class EfBorrowingRepository : IBorrowingRepository
             if (student is null) throw new StudentNotFoundError("The selected student no longer exists.");
             if (!student.IsAllowedToBorrow) throw new StudentNotAllowedToBorrowError("This student is not eligible to borrow.");
             var activeCount = await context.Borrowings.CountAsync(b => b.StudentId == studentId && b.Status == BorrowingStatus.Active, cancellationToken);
-            if (activeCount + equipmentIds.Count > 3) throw new BorrowingLimitExceededError("This checkout would exceed the limit of three active items.");
+            if (activeCount + equipmentIds.Count > BorrowingRules.MaxActiveBorrowings) throw new BorrowingLimitExceededError("This checkout would exceed the limit of three active items.");
             var ids = equipmentIds.OrderBy(id => id).ToArray();
             var items = await context.Equipment.FromSqlInterpolated($"SELECT * FROM \"Equipment\" WHERE \"Id\" = ANY ({ids}) ORDER BY \"Id\" FOR UPDATE").ToListAsync(cancellationToken);
             if (items.Count != ids.Length) throw new EquipmentNotFoundError("One or more selected items no longer exist.");
