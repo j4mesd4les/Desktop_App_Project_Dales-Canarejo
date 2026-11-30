@@ -21,6 +21,17 @@ public partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // Check the setting BEFORE building anything that needs the
+            // database. EF Core reads the connection string while the first
+            // repository is created, so a missing setting would otherwise
+            // crash the app before any window can explain the problem.
+            if (!DatabaseLocation.IsConfigured)
+            {
+                desktop.MainWindow = new ConfigurationErrorWindow();
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
+
             var services = new ServiceCollection();
 
             services.AddPersistence();

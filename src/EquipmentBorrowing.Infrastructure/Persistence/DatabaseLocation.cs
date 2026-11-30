@@ -6,8 +6,27 @@ namespace EquipmentBorrowing.Infrastructure.Persistence;
 /// </summary>
 public static class DatabaseLocation
 {
-    public static string ConnectionString =>
-        Environment.GetEnvironmentVariable("EQUIPMENTBORROWING_CONNECTION_STRING")
-        ?? throw new InvalidOperationException(
-            "Set EQUIPMENTBORROWING_CONNECTION_STRING to connect to PostgreSQL.");
+    private const string VariableName = "EQUIPMENTBORROWING_CONNECTION_STRING";
+
+    /// <summary>
+    /// True when the connection string is set. It never throws, so the app can
+    /// check it at startup and explain the problem before touching the database.
+    /// </summary>
+    public static bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(VariableName));
+
+    public static string ConnectionString
+    {
+        get
+        {
+            var value = Environment.GetEnvironmentVariable(VariableName);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new InvalidOperationException(
+                    $"Set {VariableName} to connect to PostgreSQL.");
+            }
+
+            return value;
+        }
+    }
 }
