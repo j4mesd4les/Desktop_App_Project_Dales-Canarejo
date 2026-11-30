@@ -100,7 +100,10 @@
 								<TextBlock Grid.Column="2" Text="{Binding EquipmentName}"/>
 								<TextBlock Grid.Column="3" Text="{Binding BorrowedOn, StringFormat='Out {0:yyyy-MM-dd}'}"/>
 								<TextBlock Grid.Column="4" Text="{Binding ExpectedReturnOn, StringFormat='Due {0:yyyy-MM-dd}'}"/>
-								<TextBlock Grid.Column="5" Text="{Binding ReturnedOn, StringFormat='Returned {0:yyyy-MM-dd}'}"/>
+								<!-- Only shown once the item has actually been returned -->
+								<TextBlock Grid.Column="5"
+										   Text="{Binding ReturnedOn, StringFormat='Returned {0:yyyy-MM-dd}'}"
+										   IsVisible="{Binding ReturnedOn, Converter={x:Static ObjectConverters.IsNotNull}}"/>
 								<TextBlock Grid.Column="6" Text="{Binding Status}"/>
 							</Grid>
 						</DataTemplate>
