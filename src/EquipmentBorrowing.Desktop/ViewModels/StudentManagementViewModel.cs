@@ -89,6 +89,7 @@ public partial class StudentManagementViewModel(StudentManagementService service
         }
         catch (ArgumentException ex) { Message = ex.Message; IsError = true; }
         catch (DuplicateIdentifierError ex) { Message = ex.Message; IsError = true; }
+        catch (StudentNotFoundError) { await HandleMissingStudentAsync(); }
         catch (Exception)
         {
             Message = "Could not save the student. Refresh the list before retrying in case the save completed.";
@@ -118,15 +119,34 @@ public partial class StudentManagementViewModel(StudentManagementService service
         try
         {
             var saved = await service.SetEligibilityAsync(SelectedStudent.Id, EligibilityAllowed);
-            Message = saved.IsAllowedToBorrow ? "Student may borrow equipment." : "Student is restricted from new borrowings.";
-            IsError = false;
+            var confirmation = saved.IsAllowedToBorrow
+                ? "Student may borrow equipment."
+                : "Student is restricted from new borrowings.";
+
+            // Reload first: LoadAsync sets its own message, so ours goes after it.
             await LoadAsync();
+            if (IsError)
+                Message = confirmation + " The change was saved, but the list could not refresh. Reopen this page to confirm it.";
+            else
+                Message = confirmation;
         }
+        catch (StudentNotFoundError) { await HandleMissingStudentAsync(); }
         catch (Exception)
         {
             Message = "Could not update eligibility. Refresh the list before retrying.";
             IsError = true;
         }
         finally { IsLoading = false; }
+    }
+
+    // The selected record is stale: clear the form, reload the list and say why.
+    private async Task HandleMissingStudentAsync()
+    {
+        SelectedStudent = null;
+        await LoadAsync();
+        Message = IsError
+            ? "The selected student no longer exists, and the list could not refresh. Reopen this page."
+            : "The selected student no longer exists. The list was refreshed.";
+        IsError = true;
     }
 }

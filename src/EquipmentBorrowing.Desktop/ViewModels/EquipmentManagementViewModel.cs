@@ -125,6 +125,16 @@ public partial class EquipmentManagementViewModel(EquipmentManagementService ser
                 : ex.Message;
             IsError = true;
         }
+        catch (EquipmentNotFoundError)
+        {
+            // Stale record: clear the form, reload the list and say why.
+            SelectedEquipment = null;
+            await LoadAsync();
+            Message = IsError
+                ? "The selected equipment no longer exists, and the list could not refresh. Reopen this page."
+                : "The selected equipment no longer exists. The list was refreshed.";
+            IsError = true;
+        }
         catch (Exception)
         {
             Message = "Could not save the equipment. Refresh the list before retrying in case the save completed.";

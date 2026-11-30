@@ -78,7 +78,7 @@ public partial class App : Avalonia.Application
         catch (Exception)
         {
             mainViewModel.EquipmentView.Message =
-                "Could not connect to the database. Check that PostgreSQL is running and the connection string is set, then restart the app.";
+                "Could not connect to the database. Check that PostgreSQL is running, then press Refresh. If that does not work, check the connection string and restart the app.";
             mainViewModel.EquipmentView.IsError = true;
         }
     }

@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using EquipmentBorrowing.Application.Errors;
 using EquipmentBorrowing.Application.Models;
 using EquipmentBorrowing.Application.Services;
 using EquipmentBorrowing.Domain;
@@ -33,6 +34,10 @@ public partial class BorrowingsViewModel : ViewModelBase
     [ObservableProperty] private Equipment? _selectedHistoryEquipment;
     [ObservableProperty] private ActiveBorrowingDetails? _selectedBorrowing;
 
+    // True while waiting for staff to confirm or cancel a return.
+    [ObservableProperty] private bool _isConfirmingReturn;
+    private ActiveBorrowingDetails? _pendingReturn;
+
     // True when a successful load found no active borrowings (not an error).
     [ObservableProperty] private bool _showActiveEmpty;
 
@@ -52,9 +57,36 @@ public partial class BorrowingsViewModel : ViewModelBase
         _returnService = returnService;
     }
 
+    // History is for one student OR one item, so choosing one clears the other.
+    partial void OnSelectedHistoryStudentChanged(Student? value)
+    {
+        if (value is not null) SelectedHistoryEquipment = null;
+    }
+
+    partial void OnSelectedHistoryEquipmentChanged(Equipment? value)
+    {
+        if (value is not null) SelectedHistoryStudent = null;
+    }
+
+    // Selecting something else cancels a return that was waiting for confirmation.
+    partial void OnSelectedBorrowingChanged(ActiveBorrowingDetails? value)
+    {
+        if (!IsConfirmingReturn || value?.BorrowingId == _pendingReturn?.BorrowingId) return;
+        EndReturnConfirmation();
+        Message = string.Empty;
+        IsError = false;
+    }
+
+    private void EndReturnConfirmation()
+    {
+        _pendingReturn = null;
+        IsConfirmingReturn = false;
+    }
+
     /// <summary>Loads the page. Never throws: failures become an error message.</summary>
     public async Task LoadBorrowingsAsync()
     {
+        EndReturnConfirmation();
         IsLoading = true;
         try
         {
@@ -62,6 +94,8 @@ public partial class BorrowingsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            ClearActive();
+            ClearHistory();
             Message = ErrorMessages.ForStaff(ex,
                 "Could not load borrowings. Check that PostgreSQL is running, then try again.");
             IsError = true;
@@ -76,27 +110,46 @@ public partial class BorrowingsViewModel : ViewModelBase
     // Throws on failure; the callers decide what the user sees.
     private async Task LoadDataAsync(bool showSummary)
     {
-        var studentId = SelectedHistoryStudent?.Id;
-        var equipmentId = SelectedHistoryEquipment?.Id;
-
-        var students = await _queryService.GetStudentsAsync();
-        var equipment = await _queryService.GetEquipmentAsync();
+        await LoadPickersAsync();
         var active = await _queryService.GetActiveAsync();
-
-        Students.Clear();
-        foreach (var student in students) Students.Add(student);
-        EquipmentItems.Clear();
-        foreach (var item in equipment) EquipmentItems.Add(item);
-
-        // Keep the user's picker choices across reloads.
-        SelectedHistoryStudent = Students.FirstOrDefault(x => x.Id == studentId);
-        SelectedHistoryEquipment = EquipmentItems.FirstOrDefault(x => x.Id == equipmentId);
 
         Borrowings.Clear();
         foreach (var borrowing in active) Borrowings.Add(borrowing);
         ShowActiveEmpty = Borrowings.Count == 0;
 
         await RunSearchAsync(showSummary);
+    }
+
+    private async Task LoadPickersAsync()
+    {
+        var studentId = SelectedHistoryStudent?.Id;
+        var equipmentId = SelectedHistoryEquipment?.Id;
+
+        var students = await _queryService.GetStudentsAsync();
+        var equipment = await _queryService.GetEquipmentAsync();
+
+        Students.Clear();
+        foreach (var student in students) Students.Add(student);
+        EquipmentItems.Clear();
+        foreach (var item in equipment) EquipmentItems.Add(item);
+
+        // Keep the user's picker choice across reloads, if it still exists.
+        SelectedHistoryStudent = Students.FirstOrDefault(x => x.Id == studentId);
+        SelectedHistoryEquipment = EquipmentItems.FirstOrDefault(x => x.Id == equipmentId);
+    }
+
+    // Used after a failed load: old rows must not look like the new result,
+    // and an error must not look like "no records".
+    private void ClearActive()
+    {
+        Borrowings.Clear();
+        ShowActiveEmpty = false;
+    }
+
+    private void ClearHistory()
+    {
+        History.Clear();
+        ShowHistoryEmpty = false;
     }
 
     private async Task RunSearchAsync(bool showSummary)
@@ -136,6 +189,7 @@ public partial class BorrowingsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            ClearHistory();
             Message = ErrorMessages.ForStaff(ex,
                 "Could not load borrowing records. Check the database connection and try again.");
             IsError = true;
@@ -162,6 +216,14 @@ public partial class BorrowingsViewModel : ViewModelBase
     private async Task LoadSelectedHistoryAsync()
     {
         if (IsLoading) return;
+
+        if (SelectedHistoryStudent is null && SelectedHistoryEquipment is null)
+        {
+            Message = "Choose a student or an equipment item first.";
+            IsError = true;
+            return;
+        }
+
         IsLoading = true;
         try
         {
@@ -173,8 +235,20 @@ public partial class BorrowingsViewModel : ViewModelBase
                 : $"Showing {rows.Count} history record(s).";
             IsError = false;
         }
+        catch (Exception ex) when (ex is StudentNotFoundError or EquipmentNotFoundError)
+        {
+            ClearHistory();
+
+            // Reload the pickers so the missing record disappears from them.
+            try { await LoadPickersAsync(); }
+            catch (Exception refreshEx) { Debug.WriteLine(refreshEx); }
+
+            Message = ex.Message;
+            IsError = true;
+        }
         catch (Exception ex)
         {
+            ClearHistory();
             Message = ErrorMessages.ForStaff(ex,
                 "Could not load history. Check the database connection and try again.");
             IsError = true;
@@ -185,8 +259,9 @@ public partial class BorrowingsViewModel : ViewModelBase
         }
     }
 
+    // Step 1 of a return: ask staff to confirm. Nothing is saved yet.
     [RelayCommand]
-    private async Task ReturnSelectedBorrowingAsync()
+    private void ReturnSelectedBorrowing()
     {
         if (IsLoading) return;
 
@@ -197,7 +272,29 @@ public partial class BorrowingsViewModel : ViewModelBase
             return;
         }
 
-        var target = SelectedBorrowing;
+        _pendingReturn = SelectedBorrowing;
+        IsConfirmingReturn = true;
+        Message = $"Return {_pendingReturn.EquipmentName} borrowed by {_pendingReturn.StudentName} " +
+                  $"(borrowing #{_pendingReturn.BorrowingId})? Press Confirm Return or Cancel.";
+        IsError = false;
+    }
+
+    [RelayCommand]
+    private void CancelReturn()
+    {
+        EndReturnConfirmation();
+        Message = "Return cancelled. Nothing was changed.";
+        IsError = false;
+    }
+
+    // Step 2: staff confirmed, so save the return.
+    [RelayCommand]
+    private async Task ConfirmReturnAsync()
+    {
+        if (IsLoading || _pendingReturn is null) return;
+
+        var target = _pendingReturn;
+        EndReturnConfirmation();
         IsLoading = true;
         try
         {

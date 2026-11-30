@@ -123,10 +123,22 @@
 						   VerticalAlignment="Center"
 						   TextWrapping="Wrap"/>
 			</ScrollViewer>
-			<Button Grid.Column="1" Content="Return Selected Active Item"
-					Command="{Binding ReturnSelectedBorrowingCommand}"
-					IsEnabled="{Binding !IsLoading}"
-					Classes="primary"/>
+			<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+				<Button Content="Return Selected Active Item"
+						Command="{Binding ReturnSelectedBorrowingCommand}"
+						IsVisible="{Binding !IsConfirmingReturn}"
+						IsEnabled="{Binding !IsLoading}"
+						Classes="primary"/>
+				<Button Content="Cancel"
+						Command="{Binding CancelReturnCommand}"
+						IsVisible="{Binding IsConfirmingReturn}"
+						IsEnabled="{Binding !IsLoading}"/>
+				<Button Content="Confirm Return"
+						Command="{Binding ConfirmReturnCommand}"
+						IsVisible="{Binding IsConfirmingReturn}"
+						IsEnabled="{Binding !IsLoading}"
+						Classes="primary"/>
+			</StackPanel>
 		</Grid>
 	</Grid>
 </UserControl>
