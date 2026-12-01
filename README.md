@@ -39,11 +39,30 @@ Student and equipment numbers are trimmed and normalized to uppercase for unique
 | UC-12–14 | Student registration, descriptive updates and eligibility changes. |
 | UC-15–16 | Equipment registration and descriptive updates. |
 
-The use-case diagram, catalog and traceability notes are in [`docs/lab4-use-cases.md`](docs/lab4-use-cases.md). A successful build does not replace the PostgreSQL integration, failure, and restart demonstration; record those observed results there before submitting.
+Documentation: [use-case diagram, catalog, suite and traceability](docs/lab4-use-cases.md) and [verification evidence](docs/verification-evidence.md).
 
-Checkout and return each use one PostgreSQL transaction. Checkout locks the selected student and equipment rows, rechecks eligibility, active count and availability, then updates availability and inserts borrowings together. Return updates the borrowing and equipment together. Each operation uses a short-lived EF Core context from `IDbContextFactory`; the desktop ViewModels load asynchronously. A commit communication failure is reported as unknown, without automatic retry, and asks staff to refresh first.
+### Initial data
 
-In the Equipment screen, the equipment list shows the item IDs used by multi-item checkout. Enter two or more comma-separated item IDs in the multi-checkout field, then use the selected student and due date. In Borrowings, use the history search for general search/filter/sort; the student/equipment history fields accept their internal IDs.
+The `InitialPostgresCreate` migration inserts 4 students (one not allowed to borrow), 8 equipment items and 5 borrowings (4 active, 1 returned). One student starts at the three-item limit. It is inserted once, when the migration is applied.
+
+### Using the app
+
+* **Equipment:** borrow one item, or choose **Check Out Multiple Items**, tick two or three available items and confirm.
+* **Active Borrowings:** return a loan (with confirmation), search, filter and sort, or choose a student or equipment item from the dropdowns to load its history.
+* **Student Management:** register and update students and change eligibility.
+* **Equipment Management:** register and update equipment.
+
+### Architecture, context lifetime and transactions
+
+Path: Avalonia View → ViewModel → Application service → repository interface → EF Core repository → PostgreSQL. Views and ViewModels do not use the database directly.
+
+`AddDbContextFactory` is used. Each repository operation creates and disposes its own short-lived `DbContext`, so no context lives for the whole session or holds stale tracked data. Repositories are singletons because they only hold the factory. Services and ViewModels are registered as transient.
+
+Checkout and return each use one PostgreSQL transaction. Checkout locks the selected student and equipment rows, rechecks eligibility, the active limit and availability, then saves the borrowings and availability together. Return locks the borrowing and updates it and the item together. PostgreSQL also enforces foreign keys, unique normalized identifiers and one active borrowing per item. If a commit result is unknown, the app says so, does not retry automatically, and asks staff to refresh first.
+
+---
+
+> **Earlier laboratory documentation.** The sections below are kept from Laboratories 1–3. References to in-memory storage or SQLite describe those earlier versions, not the current PostgreSQL application.
 
 ## 1. Solution Structure
 
@@ -406,7 +425,7 @@ of the migration, so it is inserted once and is not re-applied on later starts.
 
 The SQL below was captured from the Visual Studio Output window while the application ran
 (EF Core command logging is switched on in Debug builds). More queries and the tracking evidence
-are in [`docs/generated-sql.md`](docs/generated-sql.md).
+are in [`src/generated-sql.md`](src/generated-sql.md).
 
 ### Active borrowings with student and equipment (LINQ query 2)
 
@@ -459,7 +478,7 @@ WHERE "b"."StudentId" = @studentId AND "b"."Status" = 'Active'
 into memory. The student id is sent as a parameter (`@studentId`), not pasted into the SQL text.
 `BorrowEquipmentService` uses this count to enforce the limit of 3 active borrowings.
 
-(Query 1, available equipment, is `WHERE "e"."IsAvailable"`; see `docs/generated-sql.md`.)
+(Query 1, available equipment, is `WHERE "e"."IsAvailable"`; see `src/generated-sql.md`.)
 
 ### Tracking and no-tracking
 

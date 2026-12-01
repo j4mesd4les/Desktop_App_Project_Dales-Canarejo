@@ -1,77 +1,408 @@
-# Lab 4 use cases and verification map
+# Lab 4 use cases
 
-Primary actor: Laboratory Staff / Equipment Custodian. The user selects existing students and physical equipment records. UC-10, UC-11, and UC-17 onward are deferred as stated by the supplied activity.
+Primary actor: **Laboratory Staff / Equipment Custodian**. Supporting system: PostgreSQL.
 
-```mermaid
-flowchart LR
-  Staff[Laboratory Staff / Equipment Custodian]
-  Staff --- UC01((UC-01 View catalog))
-  Staff --- UC02((UC-02 Find available))
-  Staff --- UC03((UC-03 Borrow one))
-  Staff --- UC04((UC-04 View active))
-  Staff --- UC05((UC-05 Return))
-  Staff --- UC06((UC-06 Checkout multiple))
-  Staff --- UC07((UC-07 Student history))
-  Staff --- UC08((UC-08 Equipment history))
-  Staff --- UC09((UC-09 Search/filter/sort))
-  Staff --- UC12((UC-12 Register student))
-  Staff --- UC13((UC-13 Update student))
-  Staff --- UC14((UC-14 Change eligibility))
-  Staff --- UC15((UC-15 Register equipment))
-  Staff --- UC16((UC-16 Update equipment))
-```
+## Use-case diagram
 
-## Required suite summary
+![Lab 4 use-case diagram](lab4-use-case-diagram.png)
 
-The same standard fields apply to every required case below: **Scope** is the named catalog, borrowing, history, search, student, or equipment area; **Level** is User Goal; **Primary Actor** is Laboratory Staff / Equipment Custodian; **Stakeholders** are staff, who need understandable accurate work, and students, whose records and history must stay correct. **Failure Guarantee** for reads is no data changes; for writes a rejection/known failure leaves existing data unchanged, while an unknown commit follows BR-18. **Special Requirements** are PostgreSQL persistence, asynchronous related-data loading where applicable, and the View → ViewModel → Application → repository → Infrastructure separation. **Includes / Extends**: none required. **Open Issues**: none. Each row supplies the trigger, precondition, success guarantee, main scenario, rules and acceptance outcome; the common alternative and exception paths follow the table.
+No include or extend relationships are required: internal validation is not a separate use case.
 
-| ID / goal | Actor interaction and main branch | Rules and acceptance outcome |
+## Use-case catalog
+
+| ID | Use case | Lab 4 classification |
 |---|---|---|
-| UC-01 View Equipment Catalog | Open Equipment; display identified items and availability. | BR-05–07; all equipment is visible with its status. Empty catalog is explained. |
-| UC-02 Find Available Equipment | Turn on the available-only filter or inspect availability. | BR-10; only currently borrowable items appear in the filtered list. |
-| UC-03 Borrow Equipment | Choose one student, one item, due date; confirm. | BR-08–11, 15–16; eligible student and available item become one active record; invalid/stale data is rejected. |
-| UC-04 View Active Borrowings | Open active list. | BR-14, 17, 19; active records show student, item and dates; empty state is clear. |
-| UC-05 Return Equipment | Select active record and return it. | BR-13–16; retain history, record local return date, make item available; reject repeat return. |
-| UC-06 Check Out Multiple Equipment Items | Select student, at least two distinct item IDs and one future due date. | BR-08–12, 15–16; all items issue together or none; stale item, limit, eligibility, duplicate or persistence failure rejects the request. |
-| UC-07 View Student Borrowing History | Enter a student ID and load history. | BR-14, 19; active and returned rows remain linked and visible after edits/returns. |
-| UC-08 View Equipment Borrowing History | Enter an equipment ID and load history. | BR-10, 14, 19; the item's complete active/returned history is shown. |
-| UC-09 Search, Filter, and Sort Borrowings | Search by name/number/item; choose status, date sort and direction. | BR-17, 19; controls combine, order is stable by borrowing ID, and no matches have an explicit message. |
-| UC-12 Register Student | Enter number, name and optional contact. | BR-01–02; trimmed unique number, valid required fields, new student eligible. |
-| UC-13 Update Student Information | Locate student and edit number/name/contact. | BR-01–03; stable identity and all history remain; blank optional contact clears. |
-| UC-14 Change Student Borrowing Eligibility | Permit/restrict existing student. | BR-04; restriction blocks new loans but does not cancel current loans or block return. Repeating choice is harmless. |
-| UC-15 Register Equipment | Enter unique equipment number, name and optional description/type. | BR-05–06; new equipment starts available and has no loan. |
-| UC-16 Update Equipment Information | Locate item and edit number/name/description. | BR-05–07; stable item/history preserved; availability and dates are not edited here. |
+| UC-01 | View Equipment Catalog | Required continuation |
+| UC-02 | Find Available Equipment | Required continuation |
+| UC-03 | Borrow Equipment | Required continuation |
+| UC-04 | View Active Borrowings | Required continuation |
+| UC-05 | Return Equipment | Required continuation |
+| UC-06 | Check Out Multiple Equipment Items | Required new |
+| UC-07 | View Student Borrowing History | Required new |
+| UC-08 | View Equipment Borrowing History | Required new |
+| UC-09 | Search, Filter, and Sort Borrowings | Required new |
+| UC-10 | View Overdue Borrowings | Deferred to Laboratory Activity 5 |
+| UC-11 | View Current Equipment Holder | Deferred to Laboratory Activity 5 |
+| UC-12 | Register Student | Required new |
+| UC-13 | Update Student Information | Required new |
+| UC-14 | Change Student Borrowing Eligibility | Required new |
+| UC-15 | Register Equipment | Required new |
+| UC-16 | Update Equipment Information | Required new |
+| UC-17 | Retire Equipment from Circulation | Deferred to Laboratory Activity 5 |
+| UC-18 | Mark Equipment as Under Maintenance | Deferred to Laboratory Activity 5 |
+| UC-19 | Restore Equipment to Circulation | Deferred to Laboratory Activity 5 |
+| UC-20 | Record Equipment Condition Upon Return | Deferred to Laboratory Activity 5 |
+| UC-21 | Renew or Extend an Active Borrowing | Deferred to Laboratory Activity 5 |
+| UC-22 | Return Multiple Equipment Items | Deferred to Laboratory Activity 5 |
+| UC-23 | View Borrowings Due Soon | Deferred to Laboratory Activity 5 |
+| UC-24 | View Student's Active Borrowing Count | Deferred to Laboratory Activity 5 |
+| UC-25 | View Equipment Utilization Summary | Deferred to Laboratory Activity 5 |
+| UC-26 | Manage Equipment Categories | Deferred to Laboratory Activity 5 |
+| UC-27 | Void an Erroneous Borrowing Without Erasing Its History | Deferred to Laboratory Activity 5 |
+| UC-28 | Request an Equipment Reservation | Future scope |
+| UC-29 | Approve, Reject, or Cancel Reservations | Future scope |
+| UC-30 | Review Staff Action Audit History | Future scope |
+| UC-31 | Manage Staff Accounts and Permissions | Future scope |
+| UC-32 | Export Borrowing Reports | Future scope |
+| UC-33 | Integrate External Services or Notifications | Future scope |
 
-### Alternative and exception flows
+## Use-case suite (14 required cases)
 
-| Cases | Alternative flow | Exception flow |
-|---|---|---|
-| UC-01–02 | Empty catalog or no available items shows an empty result. | PostgreSQL read error shows an error and allows retry. |
-| UC-03 | Missing, ineligible, over-limit, unavailable or invalid-date request is rejected with a reason; staff can correct and resubmit. | Stale record/conflict refreshes the view; database error reports known failure or unknown outcome under BR-18. |
-| UC-04 | No active borrowings shows an empty state. | Read error is distinct from an empty list and can be retried. |
-| UC-05 | A repeated return is rejected without changing the returned record. | Missing/stale borrowing refreshes the list; write failure follows BR-18. |
-| UC-06 | Fewer than two items, duplicates, invalid date, ineligible student, limit violation or unavailable item is rejected for correction. | Conflict rejects the whole request; known write failure rolls back all changes; unknown commit is reported without retry. |
-| UC-07–08 | No records shows an empty history; selecting another student/item replaces the prior results. | Stale selection or database error is explained and can be retried/reselected. |
-| UC-09 | No matches shows a clear empty result; staff can change or clear combined criteria. | Database read error is not presented as an empty search. |
-| UC-12, UC-15 | Invalid required fields or duplicate normalized identifier is rejected for correction. | Persistence failure leaves no partially registered record and gives understandable feedback. |
-| UC-13, UC-16 | Blank optional contact/description clears that value; unchanged stable IDs and borrowing history remain. | Invalid/duplicate identifier or stale record is rejected; history is preserved. |
-| UC-14 | Repeating the current eligibility choice reports the current state without unintended changes. | Missing/stale student is rejected; active loans remain and may still be returned after restriction. |
+Adapted from the supplied Laboratory Activity 4 suite. Implementation notes describe this application. Business rules (BR) are those in Appendix B of the activity.
 
-## Traceability and current evidence
+### UC-01 — View Equipment Catalog
 
-| Use cases | Implementation location | Verification evidence |
-|---|---|---|
-| UC-01–02 | `EquipmentViewModel`, `EquipmentView` | Build check; manual catalog/available-filter demonstration still required. |
-| UC-03, UC-06 | `BorrowEquipmentService`, `EfBorrowingRepository.CheckoutAtomicallyAsync`, `EquipmentView` | Transaction revalidates student, limit, item rows and active loan; clean-database/manual success and forced-failure evidence still required. |
-| UC-04–05 | `BorrowingsViewModel`, `ReturnEquipmentService`, `EfBorrowingRepository.ReturnAtomicallyAsync` | Build check; PostgreSQL return/restart demonstration still required. |
-| UC-07–09 | `EfBorrowingRepository.GetHistoryAsync` / `SearchAsync`, `BorrowingsViewModel`, `BorrowingsView` | Build check; manual filters/sort/empty-state evidence still required. |
-| UC-12–14 | `StudentManagementService`, `StudentManagementViewModel` | Existing validation and update flows; manual integrity/history evidence still required. |
-| UC-15–16 | `EquipmentManagementService`, `EquipmentManagementViewModel` | Existing validation and update flows; manual integrity/history evidence still required. |
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-01 |
+| Use Case Name | View Equipment Catalog |
+| Scope | Equipment catalog |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff opens the equipment catalog. |
+| Preconditions | Application is running. |
+| Success Guarantee | Current equipment identifiers, names, descriptions and availability are displayed; no records change. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff opens the catalog.<br>2. System retrieves equipment from PostgreSQL.<br>3. System displays each item and availability. |
+| Alternative Flows | 2a. No equipment: system displays an empty state. |
+| Exception Flows | 2e. Database unavailable: system displays an error and retry option. |
+| Business Rules | BR-05–07, BR-10, BR-18–19 |
+| Special Requirements | PostgreSQL persistence; meaningful feedback and separation of responsibilities. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Catalog matches database records, including availability; empty and database-error states are distinguishable. See A01. |
+| Open Issues | None. |
+| Implementation Notes | Equipment tab lists all items with availability. The Refresh button retries after a failed load. |
 
-## Verification record
+### UC-02 — Find Available Equipment
 
-Observed checks: `dotnet build EquipmentBorrowing.slnx --no-restore -m:1 -p:UseSharedCompilation=false -v minimal` succeeded with 0 warnings and 0 errors. The existing console demonstration exited successfully: one item became unavailable after checkout, available after return, and repeat/missing returns were rejected. EF Core generated a 6,459-byte PostgreSQL migration script containing the three tables, primary/foreign keys, due-date/status checks, normalized identifier uniqueness, the partial unique active-equipment index, and sample seed inserts. `git diff --check` found no whitespace errors.
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-02 |
+| Use Case Name | Find Available Equipment |
+| Scope | Equipment catalog |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff requests available equipment. |
+| Preconditions | Application is running. |
+| Success Guarantee | Only currently available items are shown; no records change. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff chooses the available-items view/filter.<br>2. System retrieves current equipment state.<br>3. System displays only available items. |
+| Alternative Flows | 3a. No items available: system shows an empty result. |
+| Exception Flows | 2e. Database failure: system shows an error and permits retry. |
+| Business Rules | BR-10, BR-18–19 |
+| Special Requirements | PostgreSQL persistence; meaningful feedback and separation of responsibilities. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Available items appear, unavailable items do not, and no-match/error states differ. See A02. |
+| Open Issues | None. |
+| Implementation Notes | "Show only available equipment" checkbox on the Equipment tab. |
 
-Not observed: the local PostgreSQL service was not running; the reachable default server requested a password, and no app connection string was configured in this process. An isolated local PostgreSQL cluster did not finish initializing. Therefore the generated SQL was inspected but not executed; migration on a clean DB, real PostgreSQL queries, PostgreSQL constraint rejections, restart persistence, injected rollback, and database recovery still need a run against a reachable disposable database. Do not treat the build, console demo, or generated script as evidence of those database operations.
+### UC-03 — Borrow Equipment
 
-BR-18 recovery: if a transaction commit response is lost, the application reports an unknown outcome, does not retry automatically, and instructs staff to refresh records before choosing another action. A known pre-commit failure rolls back the transaction. No claim of successful rollback testing is made until the disposable database failure demonstration is recorded.
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-03 |
+| Use Case Name | Borrow Equipment |
+| Scope | Borrowing |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff submits a single-item borrowing. |
+| Preconditions | Application is running; staff can select a student and item. |
+| Success Guarantee | One active borrowing and the corresponding unavailable state are persisted together. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff selects a student, item and expected return date.<br>2. System revalidates student, limit, date and item.<br>3. System saves the active borrowing and availability change.<br>4. System confirms and refreshes. |
+| Alternative Flows | 2a. Missing, ineligible, over-limit, unavailable or invalid-date request: system rejects with a reason and no change. |
+| Exception Flows | 2e. Stale record or conflict: system rejects and refreshes.<br>3e. Database failure: system reports failure or unknown outcome under BR-18. |
+| Business Rules | BR-08–11, BR-14–16, BR-18–19 |
+| Special Requirements | PostgreSQL persistence; meaningful feedback and separation of responsibilities. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Valid single issue persists; each invalid condition is rejected without changes; outcome survives restart. See A03. |
+| Open Issues | None. |
+| Implementation Notes | Equipment tab: choose student, item and return date, then "Borrow Selected Equipment". |
+
+### UC-04 — View Active Borrowings
+
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-04 |
+| Use Case Name | View Active Borrowings |
+| Scope | Borrowing |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff opens active borrowings. |
+| Preconditions | Application is running. |
+| Success Guarantee | Only active records with related students and equipment are displayed; nothing changes. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff opens active borrowings.<br>2. System retrieves active records and related student and equipment.<br>3. System displays identities and relevant dates. |
+| Alternative Flows | 3a. No active records: system displays an empty state. |
+| Exception Flows | 2e. Database failure: system reports an error and allows retry. |
+| Business Rules | BR-14, BR-18–19 |
+| Special Requirements | PostgreSQL persistence; meaningful feedback and separation of responsibilities. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Active records and related identities are correct; returned records are excluded; empty/error states differ. See A04. |
+| Open Issues | None. |
+| Implementation Notes | Active Borrowings tab, top list. |
+
+### UC-05 — Return Equipment
+
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-05 |
+| Use Case Name | Return Equipment |
+| Scope | Borrowing |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff submits return of a selected active borrowing. |
+| Preconditions | An active borrowing can be selected. |
+| Success Guarantee | The same borrowing is returned with a return date and the item becomes available, with history preserved. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff selects an active borrowing and confirms return.<br>2. System verifies its current status.<br>3. System records return and availability together.<br>4. System confirms and refreshes. |
+| Alternative Flows | 2a. Already returned: system rejects the repeat without changing data. |
+| Exception Flows | 2e. Missing or stale record: system reports the issue and refreshes.<br>3e. Database failure: system reports failure or unknown outcome under BR-18. |
+| Business Rules | BR-10, BR-13–16, BR-18–19 |
+| Special Requirements | PostgreSQL persistence; meaningful feedback and separation of responsibilities. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Return persists across restart, equipment is available, history remains, and repeat return is rejected. See A05. |
+| Open Issues | None. |
+| Implementation Notes | Select an active loan, "Return Selected Active Item", then "Confirm Return". |
+
+### UC-06 — Check Out Multiple Equipment Items
+
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-06 |
+| Use Case Name | Check Out Multiple Equipment Items |
+| Scope | Borrowing |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff submits a multi-item checkout. |
+| Preconditions | Application is running; student and equipment can be selected. |
+| Success Guarantee | One active borrowing per selected item and all corresponding availability changes are committed together. |
+| Failure Guarantee | A known failed or rejected transaction leaves no changes; if commit acknowledgement is lost, the outcome is unknown until verified, with no partial commit. |
+| Main Success Scenario | 1. Staff selects a student, at least two items and an expected return date.<br>2. System revalidates current references, eligibility, count, item availability and date.<br>3. System commits all records and availability changes as one transaction.<br>4. System confirms and refreshes. |
+| Alternative Flows | 2a. Duplicate/fewer than two items, invalid date, ineligible student, limit violation or unavailable item: system rejects with a reason; staff may correct. |
+| Exception Flows | 2e. Stale or conflicting state: system rejects and refreshes.<br>3e. Known write failure: system rolls back and reports failure.<br>3f. Commit outcome unknown: system follows BR-18. |
+| Business Rules | BR-08–12, BR-14–16, BR-18–19 |
+| Special Requirements | PostgreSQL persistence; meaningful feedback and separation of responsibilities. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Two valid items produce two persisted active records; each invalid request produces none; controlled in-transaction failure leaves no partial changes. See A06. |
+| Open Issues | None. |
+| Implementation Notes | "Check Out Multiple Items" shows tick boxes; "Confirm Multi-Item Checkout" saves. Tick boxes prevent selecting an item twice; unavailable items are disabled. |
+
+### UC-07 — View Student Borrowing History
+
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-07 |
+| Use Case Name | View Student Borrowing History |
+| Scope | Student history |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff selects a student and opens history. |
+| Preconditions | Application is running; student selection is available. |
+| Success Guarantee | Only the selected student's active and returned records and related equipment are shown; no data changes. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff selects a student.<br>2. System asynchronously retrieves related borrowings and equipment.<br>3. System displays student identity, item, checkout, expected return, status and actual return when present. |
+| Alternative Flows | 3a. No history: system displays an empty state.<br>1a. Staff selects another student: system replaces results with that student's data. |
+| Exception Flows | 2e. Missing/stale student or database failure: system explains the problem and allows reselection or retry. |
+| Business Rules | BR-14, BR-18–19 |
+| Special Requirements | PostgreSQL-backed asynchronous loading, responsive window, loading and error states. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Two students' distinguishable records do not mix; active, returned and empty results are accurate; loading is responsive. See A07. |
+| Open Issues | None. |
+| Implementation Notes | Active Borrowings tab: choose a student in the history dropdown, then "Load Selected History". |
+
+### UC-08 — View Equipment Borrowing History
+
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-08 |
+| Use Case Name | View Equipment Borrowing History |
+| Scope | Equipment history |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff selects equipment and opens history. |
+| Preconditions | Application is running; equipment selection is available. |
+| Success Guarantee | Only the selected item's active and returned records and related students are shown; no data changes. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff selects an item.<br>2. System asynchronously retrieves its borrowings and students.<br>3. System displays equipment identity, student, checkout, expected return, status and actual return when present. |
+| Alternative Flows | 3a. No history: system displays an empty state.<br>1a. Staff selects another item: system replaces the details. |
+| Exception Flows | 2e. Missing/stale item or database failure: system explains the problem and allows reselection or retry. |
+| Business Rules | BR-14, BR-18–19 |
+| Special Requirements | PostgreSQL-backed asynchronous loading, responsive window, loading and error states. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Two items' distinguishable records do not mix; active, returned and empty results are accurate; loading is responsive. See A08. |
+| Open Issues | None. |
+| Implementation Notes | Active Borrowings tab: choose equipment in the history dropdown, then "Load Selected History". |
+
+### UC-09 — Search, Filter, and Sort Borrowings
+
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-09 |
+| Use Case Name | Search, Filter, and Sort Borrowings |
+| Scope | Borrowing queries |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff enters criteria or opens the borrowing list. |
+| Preconditions | Application is running. |
+| Success Guarantee | Only matching records are shown in the requested order; no data changes. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff opens borrowings and chooses search text, status filter and/or sort.<br>2. System asynchronously loads matching related records.<br>3. System displays student, equipment, dates and status in the selected order.<br>4. Staff may clear criteria. |
+| Alternative Flows | 1a. Criteria may be used separately or together.<br>3a. No matches: system shows an empty result.<br>4a. Clear restores the full list. |
+| Exception Flows | 2e. Database failure: system reports an error and offers retry. |
+| Business Rules | BR-17–19 |
+| Special Requirements | PostgreSQL-backed asynchronous loading, responsive window, loading and error states. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Search each specified field, each status, both sort fields/directions, combined criteria and reset against known data. See A09. |
+| Open Issues | None. |
+| Implementation Notes | Search box, status filter, date-field sort, "Newest first" checkbox, Search and Clear. |
+
+### UC-12 — Register Student
+
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-12 |
+| Use Case Name | Register Student |
+| Scope | Student management |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff submits a new student. |
+| Preconditions | Application is running; registration form is accessible. |
+| Success Guarantee | One uniquely identified student with the supplied details and default eligibility is persisted. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff enters institutional number, full name and optional contact.<br>2. System validates required fields and uniqueness.<br>3. System saves the student.<br>4. System confirms and displays the saved record. |
+| Alternative Flows | 2a. Missing/blank required data or duplicate normalized number: system rejects and identifies the problem.<br>1a. Optional contact omitted: system stores it as absent. |
+| Exception Flows | 3e. Concurrent duplicate or database failure: system reports failure or unknown outcome under BR-18; no duplicate is created. |
+| Business Rules | BR-01–02, BR-16, BR-18–19 |
+| Special Requirements | PostgreSQL persistence; meaningful feedback and separation of responsibilities. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Valid student can be retrieved after restart; empty name/number and duplicate number are rejected. See A12. |
+| Open Issues | None. |
+| Implementation Notes | Student Management tab. Student numbers are trimmed and compared in upper case. |
+
+### UC-13 — Update Student Information
+
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-13 |
+| Use Case Name | Update Student Information |
+| Scope | Student management |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff submits changes to a selected student. |
+| Preconditions | A student exists and can be located and selected. |
+| Success Guarantee | Allowed changes persist for the same student; borrowing relationships and history remain intact. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff finds and selects a student.<br>2. Staff edits permitted fields and submits.<br>3. System validates and saves the changes.<br>4. System confirms and displays the updated record. |
+| Alternative Flows | 2a. Staff leaves optional contact blank: system clears it.<br>3a. Blank required field or duplicate number: system rejects without changes. |
+| Exception Flows | 3e. Student no longer exists, conflicting update or database failure: system reports the issue and refreshes/retries under BR-18. |
+| Business Rules | BR-01–03, BR-14, BR-16, BR-18–19 |
+| Special Requirements | PostgreSQL persistence; meaningful feedback and separation of responsibilities. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Locate and update a student, restart, and verify changed details and unchanged linked borrowings; reject invalid and duplicate edits. See A13. |
+| Open Issues | None. |
+| Implementation Notes | Student Management tab: select a student, edit and save. Eligibility is saved separately. |
+
+### UC-14 — Change Student Borrowing Eligibility
+
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-14 |
+| Use Case Name | Change Student Borrowing Eligibility |
+| Scope | Student management |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff requests a change to a student's eligibility. |
+| Preconditions | A student exists and can be selected. |
+| Success Guarantee | Requested eligibility is persisted; existing active borrowings and history are unchanged. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff finds and selects a student.<br>2. Staff chooses permit or restrict and submits.<br>3. System saves and confirms the current eligibility. |
+| Alternative Flows | 2a. Requested state is already set: system informs staff and makes no unintended changes.<br>3a. Restricted student with active loans may still return them. |
+| Exception Flows | 3e. Student missing/stale or database failure: system reports failure or unknown outcome under BR-18. |
+| Business Rules | BR-04, BR-08, BR-13–14, BR-18–19 |
+| Special Requirements | PostgreSQL persistence; meaningful feedback and separation of responsibilities. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Restriction persists and blocks a new issue without changing active loans; return remains possible; permitting allows an otherwise valid request. See A14. |
+| Open Issues | None. |
+| Implementation Notes | Student Management tab: change the eligibility choice and save it. |
+
+### UC-15 — Register Equipment
+
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-15 |
+| Use Case Name | Register Equipment |
+| Scope | Equipment management |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff submits a new physical item. |
+| Preconditions | Application is running; registration form is accessible. |
+| Success Guarantee | One uniquely identified item is persisted as available with no active borrowing. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff enters an equipment identifier, name and optional description.<br>2. System validates required fields and uniqueness.<br>3. System saves the item with initial availability.<br>4. System confirms and displays it. |
+| Alternative Flows | 2a. Required field blank or normalized identifier duplicate: system rejects and identifies the issue.<br>1a. Optional description omitted: system stores it as absent. |
+| Exception Flows | 3e. Concurrent duplicate or database failure: system reports failure or unknown outcome under BR-18; no duplicate is created. |
+| Business Rules | BR-05–06, BR-10, BR-16, BR-18–19 |
+| Special Requirements | PostgreSQL persistence; meaningful feedback and separation of responsibilities. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Valid item appears as available after restart; missing required fields and duplicate identifier are rejected. See A15. |
+| Open Issues | None. |
+| Implementation Notes | Equipment Management tab. An editable next ID is suggested; Type defaults to General; Description is optional. |
+
+### UC-16 — Update Equipment Information
+
+| Field | Specification |
+|---|---|
+| Use Case ID | UC-16 |
+| Use Case Name | Update Equipment Information |
+| Scope | Equipment management |
+| Level | User Goal |
+| Primary Actor | Laboratory Staff / Equipment Custodian |
+| Stakeholders and Interests | Custodian: accurate, understandable workflow; students: correct records and preserved history. |
+| Trigger | Staff submits changes to selected equipment. |
+| Preconditions | An item exists and can be located and selected. |
+| Success Guarantee | Allowed descriptive changes persist for the same item; availability and borrowing history remain intact. |
+| Failure Guarantee | A rejected or known failed operation preserves existing data; an unknown commit outcome is handled under BR-18. |
+| Main Success Scenario | 1. Staff finds and selects an item.<br>2. Staff edits permitted identifier, name or description and submits.<br>3. System validates and saves changes.<br>4. System confirms and displays updated details. |
+| Alternative Flows | 2a. Staff clears optional description: system stores it as absent.<br>3a. Blank required field or duplicate identifier: system rejects without changes.<br>2b. Availability and borrowing state cannot be edited as descriptive fields. |
+| Exception Flows | 3e. Item missing/stale, conflicting update or database failure: system reports the issue and refreshes/retries under BR-18. |
+| Business Rules | BR-05–07, BR-10, BR-14, BR-16, BR-18–19 |
+| Special Requirements | PostgreSQL persistence; meaningful feedback and separation of responsibilities. |
+| Includes / Extends | None required. |
+| Acceptance Criteria | Edit and restart preserves new details and linked history/availability; duplicate and blank required edits are rejected. See A16. |
+| Open Issues | None. |
+| Implementation Notes | Equipment Management tab: ID, name, type and description are editable; availability is not. |
+
+## Traceability matrix
+
+Evidence details are in [verification-evidence.md](verification-evidence.md).
+
+| Use case | Implementation | Evidence | Observed |
+|---|---|---|---|
+| UC-01 | EquipmentViewModel, EquipmentManagementService, EfEquipmentRepository.GetAllAsync | A01 | Populated, empty and failed load passed |
+| UC-02 | EquipmentViewModel, EfEquipmentRepository.GetAvailableAsync | A02 | Populated, empty and failed load passed |
+| UC-03 | BorrowEquipmentService.BorrowAsync, EfBorrowingRepository.CheckoutAtomicallyAsync | A03, A18 | Passed for cases run; see A03 gaps |
+| UC-04 | BorrowingsViewModel, EfBorrowingRepository.GetActiveWithDetailsAsync | A04 | Populated, empty and failed load passed |
+| UC-05 | ReturnEquipmentService, EfBorrowingRepository.ReturnAtomicallyAsync | A05 | Normal and stale return passed; missing record: see A05 |
+| UC-06 | BorrowEquipmentService.BorrowMultipleAsync, EfBorrowingRepository.CheckoutAtomicallyAsync | A06 | Success, rejections, rollback, stale passed; see A06 |
+| UC-07 | BorrowingQueryService.GetHistoryAsync, EfBorrowingRepository.GetHistoryAsync | A07 | Populated, empty, failed load passed; see A07 |
+| UC-08 | BorrowingQueryService.GetHistoryAsync, EfBorrowingRepository.GetHistoryAsync | A08 | Populated, empty, failed load passed; see A08 |
+| UC-09 | BorrowingsViewModel.SearchAsync, EfBorrowingRepository.SearchAsync | A09 | Search, filter, sort, no match, failed load passed |
+| UC-12 | StudentManagementService.RegisterAsync, EfStudentRepository.AddAsync | A12, A17 | See A12 pending retake |
+| UC-13 | StudentManagementService.UpdateAsync, EfStudentRepository.SaveAsync | A13 | Passed |
+| UC-14 | StudentManagementService.SetEligibilityAsync, EfStudentRepository.SaveEligibilityAsync | A14 | Passed |
+| UC-15 | EquipmentManagementService.RegisterAsync, EfEquipmentRepository.AddAsync | A15, A17 | Passed |
+| UC-16 | EquipmentManagementService.UpdateAsync, EfEquipmentRepository.SaveAsync | A16 | Passed |
