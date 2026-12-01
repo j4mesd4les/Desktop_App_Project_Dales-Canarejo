@@ -60,6 +60,74 @@ Path: Avalonia View → ViewModel → Application service → repository interfa
 
 Checkout and return each use one PostgreSQL transaction. Checkout locks the selected student and equipment rows, rechecks eligibility, the active limit and availability, then saves the borrowings and availability together. Return locks the borrowing and updates it and the item together. PostgreSQL also enforces foreign keys, unique normalized identifiers and one active borrowing per item. If a commit result is unknown, the app says so, does not retry automatically, and asks staff to refresh first.
 
+### Lab 4 screenshots
+
+Selected evidence is shown below. All screenshots are in [`docs/screenshots/lab4/`](docs/screenshots/lab4/); results and remaining gaps are recorded in [verification evidence](docs/verification-evidence.md).
+
+**Equipment catalog (UC-01)**
+
+![Equipment catalog (UC-01)](docs/screenshots/lab4/A01-app.png)
+
+**Multi-item checkout (UC-06)**
+
+![Multi-item checkout (UC-06)](docs/screenshots/lab4/A06-success-app.png)
+
+**Over-limit rejection (UC-06)**
+
+![Over-limit rejection (UC-06)](docs/screenshots/lab4/A06-reject-limit-app.png)
+
+**Database after the forced checkout failure (UC-06)**
+
+![Database after the forced checkout failure (UC-06)](docs/screenshots/lab4/A06-failure-after-db.png)
+
+**Student borrowing history (UC-07)**
+
+![Student borrowing history (UC-07)](docs/screenshots/lab4/A07-dodong-app.png)
+
+**Equipment borrowing history (UC-08)**
+
+![Equipment borrowing history (UC-08)](docs/screenshots/lab4/A08-eq004-app.png)
+
+**Borrowing search (UC-09)**
+
+![Borrowing search (UC-09)](docs/screenshots/lab4/A09-ben-app.png)
+
+**Student registration (UC-12)**
+
+![Student registration (UC-12)](docs/screenshots/lab4/A12-valid-app.png)
+
+**Student update (UC-13)**
+
+![Student update (UC-13)](docs/screenshots/lab4/A13-edit-app.png)
+
+**Restricted student rejected (UC-14)**
+
+![Restricted student rejected (UC-14)](docs/screenshots/lab4/A14-issue-rejected-app.png)
+
+**Equipment registration (UC-15)**
+
+![Equipment registration (UC-15)](docs/screenshots/lab4/A15-registered.png)
+
+**Equipment update (UC-16)**
+
+![Equipment update (UC-16)](docs/screenshots/lab4/A16-edit-app.png)
+
+**PostgreSQL migration**
+
+![PostgreSQL migration](docs/screenshots/lab4/A17-migration.png)
+
+**Database schema**
+
+![Database schema](docs/screenshots/lab4/A17-schema.png)
+
+**Failure with the database stopped**
+
+![Failure with the database stopped](docs/screenshots/lab4/A18-borrow-failure.png)
+
+**Recovery after restart**
+
+![Recovery after restart](docs/screenshots/lab4/A18-recovery-success.png)
+
 ---
 
 > **Earlier laboratory documentation.** The sections below are kept from Laboratories 1–3. References to in-memory storage or SQLite describe those earlier versions, not the current PostgreSQL application.
