@@ -130,14 +130,22 @@ public partial class BorrowingsViewModel : ViewModelBase
 
         try
         {
-            await _api.ReturnAsync(SelectedBorrowing.BorrowingId);
-
-            Message = $"Successfully returned {SelectedBorrowing.EquipmentName} (borrowing #{SelectedBorrowing.BorrowingId}).";
-            IsError = false;
-
+            var returnedName = SelectedBorrowing.EquipmentName;
+            var returnedId = SelectedBorrowing.BorrowingId;
+            await _api.ReturnAsync(returnedId);
             SelectedBorrowing = null;
 
+            // Reload first: the reload sets its own summary message, which must not hide the result.
             await LoadBorrowingsAsync();
+            if (IsError)
+            {
+                Message = $"Returned {returnedName} (borrowing #{returnedId}), but the lists could not be refreshed. Press Search to reload. {Message}";
+                IsError = true;
+            }
+            else
+            {
+                Message = $"Successfully returned {returnedName} (borrowing #{returnedId}).";
+            }
         }
         catch (Exception ex)
         {

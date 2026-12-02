@@ -52,6 +52,13 @@ public sealed class EquipmentBorrowingApiClient(HttpClient http) : IEquipmentBor
         if (body is not null) message.Content = JsonContent.Create(body);
         HttpResponseMessage response;
         try { response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, ct); }
+        catch (HttpRequestException ex) when (ex.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError)
+        {
+            // The connection was never established, so the request did not reach the API:
+            // the change was not sent. This is not a 500 and not an unknown outcome.
+            throw new EquipmentBorrowingApiException(null, "api_unreachable",
+                "The API could not be reached, so nothing was saved. Check that the API is running and the API URL is correct, then try again.", ex);
+        }
         catch (HttpRequestException ex)
         {
             throw new EquipmentBorrowingApiException(null, "outcome_unknown",
@@ -102,7 +109,7 @@ public static class EquipmentBorrowingApiFeedback
 
     public static string For(Exception exception) => exception switch
     {
-        EquipmentBorrowingApiException { Code: "outcome_unknown" } => exception.Message,
+        EquipmentBorrowingApiException { Code: "outcome_unknown" or "api_unreachable" } => exception.Message,
         EquipmentBorrowingApiException api when api.IsServerError => "The API is reachable, but the server or database failed. Refresh before retrying. " + api.Message,
         EquipmentBorrowingApiException api => api.Message,
         HttpRequestException => "The API could not be reached. Check that it is running and that the API URL is correct.",
