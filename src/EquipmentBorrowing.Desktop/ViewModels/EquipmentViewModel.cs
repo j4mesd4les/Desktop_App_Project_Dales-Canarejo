@@ -82,6 +82,19 @@ public partial class EquipmentViewModel : ViewModelBase
             Students.Add(student);
         }
     }
+    public async Task ReloadOnOpenAsync()
+    {
+        try
+        {
+            await LoadEquipmentAsync();
+            await LoadStudentsAsync();
+        }
+        catch (Exception ex)
+        {
+            Message = EquipmentBorrowingApiFeedback.For(ex);
+            IsError = true;
+        }
+    }
 
     [RelayCommand]
     private async Task RefreshAsync()

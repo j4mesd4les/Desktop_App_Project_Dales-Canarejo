@@ -21,6 +21,7 @@ public partial class EquipmentManagementViewModel(IEquipmentBorrowingApiClient a
     [ObservableProperty] private string _description = string.Empty;
     [ObservableProperty] private string _message = string.Empty;
     [ObservableProperty] private bool _isError;
+    [ObservableProperty] private string _identifierHint = string.Empty;
     [ObservableProperty] private bool _isLoading;
 
     partial void OnSelectedEquipmentChanged(Equipment? value)
