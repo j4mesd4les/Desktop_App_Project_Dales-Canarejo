@@ -10,7 +10,8 @@
           x:Class="EquipmentBorrowing.Desktop.Views.EquipmentView"
           x:DataType="vm:EquipmentViewModel">
 
-	<Grid RowDefinitions="Auto, Auto, *, Auto">
+
+		<Grid RowDefinitions="Auto, Auto, *, Auto">
 
 		<!-- Header -->
 		<StackPanel Grid.Row="0"
@@ -22,23 +23,15 @@
 					   FontWeight="SemiBold"
 					   Foreground="{StaticResource AppTextPrimaryBrush}"/>
 
-			<TextBlock Text="{Binding HintText}"
+            <TextBlock Text="Select a student and equipment items, then set an expected return date."
 					   FontSize="14"
 					   Foreground="{StaticResource AppTextSecondaryBrush}"/>
 
-			<StackPanel Orientation="Horizontal"
-						Spacing="12"
-						Margin="0,8,0,0">
-
-				<CheckBox Content="Show only available equipment"
-						  IsChecked="{Binding ShowOnlyAvailable}"
-						  VerticalAlignment="Center"/>
-
-				<Button Content="Refresh"
-						Command="{Binding RefreshCommand}"
-						IsEnabled="{Binding !IsBusy}"/>
-
-			</StackPanel>
+			<CheckBox Content="Show only available equipment"
+					  IsChecked="{Binding ShowOnlyAvailable}"
+					  Margin="0,8,0,0"/>
+			<Button Content="Refresh from API" Command="{Binding RefreshCommand}" HorizontalAlignment="Left"/>
+			<TextBlock Text="Loading equipment..." IsVisible="{Binding IsLoading}" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}"/>
 
 		</StackPanel>
 
@@ -91,82 +84,64 @@
 
 		</Grid>
 
-		<!-- Equipment List (single borrow: pick a row; multi checkout: tick boxes) -->
+		<!-- Equipment List -->
 		<Border Grid.Row="2"
 				Background="{StaticResource AppSidebarBrush}"
 				BorderBrush="{StaticResource AppBorderBrush}"
 				BorderThickness="1"
-				CornerRadius="8"
-				MinHeight="120">
+				CornerRadius="8">
 
-			<Grid>
-				<ListBox ItemsSource="{Binding EquipmentRows}"
-						 SelectedItem="{Binding SelectedRow}"
-						 Background="Transparent"
-						 BorderThickness="0"
-						 Margin="10">
+			<ListBox ItemsSource="{Binding Equipment}"
+					 SelectedItem="{Binding SelectedEquipment}"
+					 Background="Transparent"
+					 BorderThickness="0"
+					 Margin="10">
 
-					<ListBox.ItemTemplate>
-						<DataTemplate x:DataType="vm:SelectableEquipment">
+				<ListBox.ItemTemplate>
+					<DataTemplate x:DataType="domain:Equipment">
 
-							<Border Classes="itemCard"
-									Padding="15"
-									Margin="0,0,0,8"
-									Background="White"
-									BorderBrush="{StaticResource AppBorderBrush}"
-									BorderThickness="1"
-									CornerRadius="6">
+						<Border Classes="itemCard"
+								Padding="15"
+								Margin="0,0,0,8"
+								Background="White"
+								BorderBrush="{StaticResource AppBorderBrush}"
+								BorderThickness="1"
+								CornerRadius="6">
 
-								<Grid ColumnDefinitions="Auto, 80, *, Auto">
+                            <Grid ColumnDefinitions="80, *, Auto">
 
-									<!-- Only visible in multi-item checkout mode -->
-									<CheckBox Grid.Column="0"
-											  IsChecked="{Binding IsSelected}"
-											  IsEnabled="{Binding CanSelect}"
-											  IsVisible="{Binding ShowCheckBox}"
-											  VerticalAlignment="Center"
-											  Margin="0,0,10,0"/>
+								<TextBlock Grid.Column="0"
+										   Text="{Binding EquipmentNumber}"
+										   FontWeight="Bold"
+										   Foreground="{StaticResource AppPrimaryBrush}"
+										   VerticalAlignment="Center"/>
 
-									<TextBlock Grid.Column="1"
-											   Text="{Binding Item.EquipmentNumber}"
-											   FontWeight="Bold"
-											   Foreground="{StaticResource AppPrimaryBrush}"
-											   VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="Medium" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                                    <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}"/>
+                                </StackPanel>
 
-									<StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
-										<TextBlock Text="{Binding Item.Name}" FontSize="16" FontWeight="Medium" Foreground="{StaticResource AppTextPrimaryBrush}"/>
-										<TextBlock Text="{Binding Item.Description}" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}"/>
-									</StackPanel>
+								<Border Grid.Column="2"
+										Classes="availabilityBadge"
+										Classes.available="{Binding IsAvailable}"
+										Padding="10,4"
+										CornerRadius="4"
+										VerticalAlignment="Center">
 
-									<Border Grid.Column="3"
-											Classes="availabilityBadge"
-											Classes.available="{Binding Item.IsAvailable}"
-											Padding="10,4"
-											CornerRadius="4"
-											VerticalAlignment="Center">
+									<TextBlock Text="{Binding AvailabilityStatus}"
+											   Classes="availabilityBadgeText"
+											   FontWeight="Medium"/>
 
-										<TextBlock Text="{Binding Item.AvailabilityStatus}"
-												   Classes="availabilityBadgeText"
-												   FontWeight="Medium"/>
+								</Border>
 
-									</Border>
+							</Grid>
 
-								</Grid>
+						</Border>
 
-							</Border>
+					</DataTemplate>
+				</ListBox.ItemTemplate>
 
-						</DataTemplate>
-					</ListBox.ItemTemplate>
-
-				</ListBox>
-
-				<TextBlock Text="{Binding EmptyCatalogText}"
-						   IsVisible="{Binding ShowEmptyCatalog}"
-						   IsHitTestVisible="False"
-						   HorizontalAlignment="Center"
-						   VerticalAlignment="Center"
-						   Foreground="{StaticResource AppTextSecondaryBrush}"/>
-			</Grid>
+			</ListBox>
 
 		</Border>
 
@@ -180,41 +155,19 @@
 					   Classes.error="{Binding IsError}"
 					   TextWrapping="Wrap"/>
 
-			<TextBlock Text="{Binding CheckoutSummary}"
-					   IsVisible="{Binding IsMultiMode}"
-					   FontSize="12"
-					   Foreground="{StaticResource AppTextSecondaryBrush}"/>
-
-			<StackPanel Orientation="Horizontal"
-						Spacing="8"
-						HorizontalAlignment="Right">
-
-				<!-- Single-item mode -->
-				<Button Content="Check Out Multiple Items"
-						Command="{Binding StartMultiCheckoutCommand}"
-						IsVisible="{Binding !IsMultiMode}"
-						IsEnabled="{Binding !IsBusy}"/>
-				<Button Content="Borrow Selected Equipment"
-						Command="{Binding BorrowSelectedEquipmentCommand}"
-						IsVisible="{Binding !IsMultiMode}"
-						IsEnabled="{Binding !IsBusy}"
-						Classes="primary"/>
-
-				<!-- Multi-item mode -->
-				<Button Content="Cancel"
-						Command="{Binding CancelMultiCheckoutCommand}"
-						IsVisible="{Binding IsMultiMode}"
-						IsEnabled="{Binding !IsBusy}"/>
-				<Button Content="Confirm Multi-Item Checkout"
-						Command="{Binding ConfirmMultiCheckoutCommand}"
-						IsVisible="{Binding IsMultiMode}"
-						IsEnabled="{Binding !IsBusy}"
-						Classes="primary"/>
-
-			</StackPanel>
+            <TextBox PlaceholderText="For multi-item checkout, enter at least two equipment IDs separated by commas"
+                     Text="{Binding EquipmentIdsForMultiCheckout}"/>
+            <Button Content="Check Out Multiple Items"
+                    Command="{Binding BorrowMultipleCommand}"
+                    HorizontalAlignment="Right"/>
+			<Button Content="Borrow Selected Equipment"
+					Command="{Binding BorrowSelectedEquipmentCommand}"
+					Classes="primary"
+					HorizontalAlignment="Right"/>
 
 		</StackPanel>
 
 	</Grid>
+
 
 </UserControl>

@@ -1,11 +1,11 @@
 ﻿using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using EquipmentBorrowing.Application.Services;
+using EquipmentBorrowing.Client;
 using EquipmentBorrowing.Desktop.ViewModels;
 using EquipmentBorrowing.Desktop.Views;
-using EquipmentBorrowing.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Net.Http;
 using System.Threading.Tasks;
 
 namespace EquipmentBorrowing.Desktop;
@@ -21,26 +21,12 @@ public partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            // Check the setting BEFORE building anything that needs the
-            // database. EF Core reads the connection string while the first
-            // repository is created, so a missing setting would otherwise
-            // crash the app before any window can explain the problem.
-            if (!DatabaseLocation.IsConfigured)
-            {
-                desktop.MainWindow = new ConfigurationErrorWindow();
-                base.OnFrameworkInitializationCompleted();
-                return;
-            }
-
             var services = new ServiceCollection();
 
-            services.AddPersistence();
-
-            services.AddTransient<BorrowEquipmentService>();
-            services.AddTransient<ReturnEquipmentService>();
-            services.AddTransient<BorrowingQueryService>();
-            services.AddTransient<StudentManagementService>();
-            services.AddTransient<EquipmentManagementService>();
+            var apiBaseUrl = Environment.GetEnvironmentVariable("EQUIPMENTBORROWING_API_BASE_URL")
+                ?? "http://localhost:5080/";
+            var httpClient = new HttpClient { BaseAddress = new Uri(apiBaseUrl.EndsWith('/') ? apiBaseUrl : apiBaseUrl + "/") };
+            services.AddSingleton<IEquipmentBorrowingApiClient>(new EquipmentBorrowingApiClient(httpClient));
 
             services.AddTransient<EquipmentViewModel>();
             services.AddTransient<BorrowingsViewModel>();
@@ -58,19 +44,16 @@ public partial class App : Avalonia.Application
                 DataContext = mainViewModel
             };
 
-            _ = StartDatabaseAsync(serviceProvider, mainViewModel);
+            _ = LoadApiDataAsync(mainViewModel);
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static async Task StartDatabaseAsync(
-        IServiceProvider serviceProvider,
-        MainViewModel mainViewModel)
+    private static async Task LoadApiDataAsync(MainViewModel mainViewModel)
     {
         try
         {
-            await serviceProvider.InitializeDatabaseAsync();
             await mainViewModel.EquipmentView.LoadEquipmentAsync();
             await mainViewModel.EquipmentView.LoadStudentsAsync();
             await mainViewModel.BorrowingsView.LoadBorrowingsAsync();
@@ -78,7 +61,7 @@ public partial class App : Avalonia.Application
         catch (Exception)
         {
             mainViewModel.EquipmentView.Message =
-                "Could not connect to the database. Check that PostgreSQL is running, then press Refresh. If that does not work, check the connection string and restart the app.";
+                "Could not connect to the API. Start the API and check its URL, then refresh this page.";
             mainViewModel.EquipmentView.IsError = true;
         }
     }
