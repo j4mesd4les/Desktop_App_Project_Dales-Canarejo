@@ -2,7 +2,7 @@
 
 ## Baseline and architecture
 
-The authentic Lab 4 submission visible in the repository history is `fd09490e5cd7b2e62bcb79e78609cb3d6fc4dc9b` (`fix: preserve in-memory borrow and return behavior`). It is present in local Git history; no retroactive Lab 4 tag was added.
+The repository history identifies `fd09490e5cd7b2e62bcb79e78609cb3d6fc4dc9b` (`fix: preserve in-memory borrow and return behavior`) as the Lab 4 baseline candidate. Confirm that it is the exact snapshot submitted for Lab 4. Later commit `50e0782` added Lab 4 screenshots; identify such changes as post-submission additions if they were not part of the submitted snapshot.
 
 Lab 4 desktop directly composed Application services and Infrastructure persistence. In this revision, the API composes Application, repository, EF Core, and PostgreSQL services. The Avalonia app references Domain, Application display/read models, Contracts, and Client; it has no Infrastructure, Npgsql, or DbContext project reference. `EquipmentBorrowingApiClient` performs asynchronous HTTP requests; desktop ViewModels own loading and user feedback. The API keeps database writes behind application services and repositories. Multi-item checkout and return use database transactions and revalidation. Existing Lab 4 workflows, including multi-item checkout, are retained.
 

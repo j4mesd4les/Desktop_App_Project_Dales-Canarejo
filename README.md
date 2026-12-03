@@ -640,7 +640,26 @@ To prepare the reference acceptance dataset, connect `psql` to the disposable da
 - Disposable PostgreSQL reset: [`docs/lab5-test-data.sql`](docs/lab5-test-data.sql)
 - T05-only failure trigger and cleanup: [`docs/lab5-fault-injection.sql`](docs/lab5-fault-injection.sql), [`docs/lab5-fault-cleanup.sql`](docs/lab5-fault-cleanup.sql)
 
-The T01–T08 record marks database-dependent work as not run until it has actual PostgreSQL evidence. A reachable API returning 500 is reported differently from no HTTP response. A lost response to a mutation is treated as an unknown outcome; refresh affected records before retrying.
+### Submission and deliverables
+
+The Activity 5 hand-in package and its current evidence are:
+
+| Deliverable | Location / current status |
+|---|---|
+| API implementation and contract | `src/EquipmentBorrowing.Api/`, `src/EquipmentBorrowing.Client/`, and `src/EquipmentBorrowing.Contracts/`; the API contract and OpenAPI document describe all 16 operations. |
+| Desktop/API architecture | Desktop calls the API through the Client project and has no Infrastructure, EF Core, or PostgreSQL project reference. The T07 dependency walkthrough is in [lab5-traceability.md](docs/lab5-traceability.md) and [lab5-test-record.md](docs/lab5-test-record.md). |
+| Database setup and migration | Migration and disposable test data are in Infrastructure and [lab5-test-data.sql](docs/lab5-test-data.sql). The README migration command was verified against a new empty scratch database after adding the EF Design package to the API startup project. |
+| Acceptance cases T01-T06 | Passing final requests, responses, database snapshots, restart checks, rollback proof, and trigger cleanup are recorded in [transcript-20261203-0737.md](docs/lab5-evidence/transcript-20261203-0737.md). |
+| T07 desktop walkthrough | Eight screenshots in `docs/lab5-evidence/T07-*.png` cover student/equipment management, single borrow and return, multi-item checkout, history, and an API-created student appearing in the app. |
+| T08 failures and recovery | Passing transcript: [transcript-20261203-0748.md](docs/lab5-evidence/transcript-20261203-0748.md). UI screenshots: `T08-api-unreachable.png` and `T08-recovered.png`. |
+| Test results, failures, fixes, and retests | [lab5-test-record.md](docs/lab5-test-record.md) and the dated transcripts. These distinguish no API response from a safe HTTP 500 and include the rollback and migration-tooling fixes. |
+| Use-case traceability and architecture | [lab5-traceability.md](docs/lab5-traceability.md) maps use cases to rules, routes, code paths, and evidence. |
+| Lab 4 baseline | The traceability document currently lists `fd09490e5cd7b2e62bcb79e78609cb3d6fc4dc9b` as the baseline candidate. Confirm that this matches the exact Lab 4 version submitted; identify later additions such as commit `50e0782` as post-submission if they were not in that version. |
+| Contract deviation | The optional equipment `type` field is retained for Lab 4 continuity and is documented in the traceability table; disclose it as an extension beyond the published API contract. |
+| Student identity | The student reports that the required name and student ID were added to the private submission comment. Each partner submits separately and includes both names and IDs when applicable; personal identifiers are not copied into this repository. |
+| Final version | The `lab5-submitted` tag is present, and the completed Lab 5 branch has been merged into `main`. |
+
+Before hand-in, confirm the Lab 4 baseline candidate above against the snapshot actually submitted. The T07 visual record is screenshots; no separate video file is stored here.
 
 ---
 
