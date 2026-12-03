@@ -1,32 +1,38 @@
 # Laboratory Activity 5 Test Execution Record
 
-Environment date: 2026-11-24 (Asia/Manila). Repository: `codex/lab5-api-integration`. Reference dataset date offsets use the API host's local calendar date. The PostgreSQL database credential/configuration was not available in this session, so the lab's reset dataset and database-backed checks could not be executed. No database acceptance case is marked passed based only on code inspection or HTTP status.
+Environment date: 2026-12-03 (Asia/Manila). Repository: `lab5-evidence`. The final automated acceptance transcripts report T01-T06 and T08 passing against the disposable PostgreSQL database. T07 was exercised in the desktop app and is documented with screenshots below. The transcripts are retained in `docs/lab5-evidence/`; earlier runs remain there as execution history.
 
 ## Test summary
 
-| Test | Result | Observation / evidence | Diagnosis or next step |
-|---|---|---|---|
-| T01 | Partial; database steps not run | API host started without Avalonia; OpenAPI returned parseable JSON with 16 operations; unknown route returned 404 JSON; wrong method returned 405 JSON; malformed JSON, an unknown field, and missing required student fields returned 400 JSON. Valid seeded reads, history content, empty history, and before/after database check need PostgreSQL. | Configure disposable database using README and `docs/lab5-test-data.sql`; then capture read responses and independent SQL before/after. |
-| T02 | Not run | Requires seeded PostgreSQL for durable student changes and uniqueness/history checks. | Run the supplied T02 sequence against disposable DB. |
-| T03 | Not run | Requires seeded PostgreSQL for equipment persistence and protected availability/history checks. | Run the supplied T03 sequence against disposable DB. |
-| T04 | Not run | Requires seeded PostgreSQL for borrow, return, repeat return, and restart persistence. | Run the supplied T04 sequence against disposable DB. |
-| T05 | Not run | Requires disposable PostgreSQL. A guarded trigger seam is prepared in `docs/lab5-fault-injection.sql`; it raises an unexpected database error during the S4/E2+E6 checkout so the API should return safe 500 and the transaction should roll back. | Restore the seed, install the test trigger, POST the controlled request, compare fresh SQL state, remove the trigger with `docs/lab5-fault-cleanup.sql`, then record evidence. |
-| T06 | Not run | Requires controlled histories to verify relational filtering, sort order, and empty lists. | Run search/filter/sort/history requests and retain response plus DB snapshot. |
-| T07 | Partial; end-to-end UI/database steps not run | Static project reference inspection confirms Desktop has no Infrastructure/EF/Npgsql reference. API host and OpenAPI were independently reachable. UI refresh, async interactions, and PostgreSQL persistence were not exercised in this environment. | Run API and desktop together with PostgreSQL and record UI plus readback evidence. |
-| T08 | Partial | With API reachable and an empty connection string configured, a DB-backed request returned HTTP 500 with the safe `{code,message}` shape. API unreachable state and recovery/persisted data could not be proved with PostgreSQL here. | Capture a real transport failure, then recover with valid disposable DB; verify no secrets appear in client responses or logs. |
+| Test | Result | Observation / evidence |
+|---|---|---|
+| T01 | Passed | Independent API reads, response validation, database snapshots, and restart/read checks are recorded in [transcript-20261203-0737.md](lab5-evidence/transcript-20261203-0737.md). |
+| T02 | Passed | Student registration, edits, eligibility behavior, persistence, and database readbacks are recorded in the final T01-T06 transcript. |
+| T03 | Passed | Equipment registration/editing, protected fields, persistence, and database readbacks are recorded in the final T01-T06 transcript. |
+| T04 | Passed | Single borrow, rejected requests, return, repeat-return behavior, and restart persistence are recorded in the final T01-T06 transcript. |
+| T05 | Passed | Multi-item checkout limits, invalid requests, forced database failure, safe 500 response, rollback readbacks, and trigger cleanup are recorded in the final T01-T06 transcript. |
+| T06 | Passed | History, search, filtering, sorting, and database readbacks are recorded in the final T01-T06 transcript. |
+| T07 | Completed; UI evidence captured | Screenshots show student and equipment management, single borrow and return, multi-item checkout, histories, and a student created with a separate HTTP request then displayed by the app. See the `T07-*.png` files in `docs/lab5-evidence/`. |
+| T08 | Passed | API-unreachable behavior, safe server/database error, and recovery checks are recorded in [transcript-20261203-0748.md](lab5-evidence/transcript-20261203-0748.md). UI evidence is in `T08-api-unreachable.png` and `T08-recovered.png`. |
+
+The December 3 transcripts are the final automated runs after the desktop workflow fixes. The December 2 transcripts are retained as earlier run history.
+
+## T07 code and dependency walkthrough
+
+The Avalonia Desktop project references Domain, Application, Contracts, and Client; it does not reference Infrastructure, EF Core, Npgsql, or a database context. The Client project provides asynchronous HTTP calls to the API. The API project composes the application and Infrastructure/database services. Relevant project files are `src/EquipmentBorrowing.Desktop/EquipmentBorrowing.Desktop.csproj`, `src/EquipmentBorrowing.Client/EquipmentBorrowing.Client.csproj`, and `src/EquipmentBorrowing.Api/EquipmentBorrowing.Api.csproj`. The independent-create screenshots show the API response in PowerShell and the created student in the app after its data reload.
 
 ## Build and protocol checks
 
-These checks do not replace T01–T08:
+These checks are separate from T01-T08 and were recorded during project setup; they were not rerun as part of the December 3 acceptance run.
 
 | Check | Observed result |
 |---|---|
 | `dotnet restore EquipmentBorrowing.slnx --force -p:RestoreUseStaticGraphEvaluation=true -p:NuGetAudit=false -v minimal` | Passed during project setup. |
-| `dotnet build EquipmentBorrowing.slnx --no-restore -m:1 -nodeReuse:false` | Passed, 0 warnings and 0 errors. |
-| Existing console borrowing demonstration | Passed; borrow made equipment unavailable, return made it available, and repeated/missing returns were rejected. |
+| `dotnet build EquipmentBorrowing.slnx --no-restore -m:1 -nodeReuse:false` | Passed, 0 warnings and 0 errors during project setup. |
+| Existing console borrowing demonstration | Passed during project setup; borrow made equipment unavailable, return made it available, and repeated/missing returns were rejected. |
 | `GET /openapi/v1.json` | Returned parseable OpenAPI 3.1 JSON and all 16 API operation IDs. |
 | Unknown route / wrong method | Returned 404 / 405 with safe JSON errors. |
-| Malformed JSON on POST | First live run used an unconfigured database and the handler eagerly resolved its database service before reading the body (500). Service resolution now happens after body validation; retest returned 400. |
-| Database-backed GET with connection string unset | Returned 500 safe JSON; this is an API response, distinct from an unreachable API. |
+| Malformed JSON on POST | After deferring database service resolution until body validation, retest returned 400. |
+| Database-backed GET with connection string unset | Returned a safe 500 JSON response, distinct from an unreachable API. |
 
-No credentials, response traces, or database contents are included in this record. Replace partial/not-run statuses only after preserving the corresponding actual evidence.
+No database credentials or connection strings are included in this record.
