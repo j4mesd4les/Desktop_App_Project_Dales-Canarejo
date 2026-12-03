@@ -9,15 +9,26 @@ public class BorrowEquipmentService
     private readonly IStudentRepository _students;
     private readonly IEquipmentRepository _equipment;
     private readonly IBorrowingRepository _borrowings;
+    private readonly IBusinessClock _clock;
 
     public BorrowEquipmentService(
         IStudentRepository studentRepository,
         IEquipmentRepository equipmentRepository,
         IBorrowingRepository borrowingRepository)
+        : this(studentRepository, equipmentRepository, borrowingRepository, new SystemBusinessClock())
+    {
+    }
+
+    public BorrowEquipmentService(
+        IStudentRepository studentRepository,
+        IEquipmentRepository equipmentRepository,
+        IBorrowingRepository borrowingRepository,
+        IBusinessClock clock)
     {
         _students = studentRepository;
         _equipment = equipmentRepository;
         _borrowings = borrowingRepository;
+        _clock = clock;
     }
 
     public async Task<Borrowing> BorrowAsync(
@@ -26,7 +37,7 @@ public class BorrowEquipmentService
         DateTime expectedReturnOn,
         CancellationToken cancellationToken = default)
     {
-        var borrowedOn = DateTime.Today;
+        var borrowedOn = _clock.Today.ToDateTime(TimeOnly.MinValue);
 
         if (expectedReturnOn.Date <= borrowedOn)
             throw new ArgumentException(
@@ -53,7 +64,7 @@ public class BorrowEquipmentService
             throw new ArgumentException("Select at least two different equipment items.");
         if (equipmentIds.Distinct().Count() != equipmentIds.Count)
             throw new ArgumentException("Duplicate equipment selections are not allowed.");
-        if (expectedReturnOn.Date <= DateTime.Today)
+        if (expectedReturnOn.Date <= _clock.Today.ToDateTime(TimeOnly.MinValue))
             throw new ArgumentException("Expected return date must be after today.");
         var student = await _students.GetByIdAsync(studentId, cancellationToken);
         if (student is null) throw new StudentNotFoundError($"Student {studentId} does not exist.");

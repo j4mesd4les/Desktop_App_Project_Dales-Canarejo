@@ -2,7 +2,7 @@
 
 ## Laboratory Activity 6 — Automated verification and regression testing
 
-Activity 6 adds a 22-case xUnit integration suite for the versioned API. Tests send HTTP requests to the running API and verify persisted state in PostgreSQL through fresh connections. The suite covers the Lab 4 use cases UC-01–09 and UC-12–16, the API error and transaction cases, and persistence across fresh connections. The Lab 5 `lab5-submitted` tag is the baseline; the Lab 6 submission tag is to be created after final review.
+Activity 6 adds a 22-case xUnit integration suite for the versioned API. Tests send HTTP requests to the running API and verify persisted state in PostgreSQL through fresh connections. The suite covers the Lab 4 use cases UC-01–09 and UC-12–16, the API error and transaction cases, and persistence across fresh connections. The Lab 5 `lab5-submitted` tag is the baseline; the completed Lab 6 revision is identified by `lab6-submitted`.
 
 ### Run the Lab 6 suite
 
@@ -17,6 +17,7 @@ Start the API in one PowerShell window using that same connection string:
 
 ```powershell
 $env:EQUIPMENTBORROWING_CONNECTION_STRING = "Host=localhost;Port=5432;Database=equipment_borrowing_lab6_test;Username=postgres;Password=YOUR_LOCAL_PASSWORD"
+$env:LAB6_TEST_DATE = "2026-12-04"
 dotnet run --project src/EquipmentBorrowing.Api
 ```
 
@@ -25,14 +26,15 @@ In a second PowerShell window, also from the repository root, run:
 ```powershell
 $env:LAB6_API_BASE_URL = "http://localhost:5080/"
 $env:LAB6_TEST_CONNECTION_STRING = "Host=localhost;Port=5432;Database=equipment_borrowing_lab6_test;Username=postgres;Password=YOUR_LOCAL_PASSWORD"
+$env:LAB6_TEST_DATE = "2026-12-04"
 dotnet test tests/EquipmentBorrowing.ApiTests/EquipmentBorrowing.ApiTests.csproj
 ```
 
-The verified full run passed **22/22 tests**. The suite uses the shared disposable database serially; run it against the API connected to that same database. Setup, execution, defects/retests, and manual checks are recorded in [the Lab 6 test record](docs/lab6-test-record.md). Requirement-to-test mapping is in [the Lab 6 traceability matrix](docs/lab6-traceability.md). Screenshots for MA6-01 and MA6-02 are in [`docs/lab6-evidence/`](docs/lab6-evidence/).
+The fixed-date current revision built with no warnings or errors and passed **22/22 tests**. The console output is saved in [`docs/lab6-evidence/lab6-fixed-date-test-run.txt`](docs/lab6-evidence/lab6-fixed-date-test-run.txt). `LAB6_TEST_DATE` freezes the business date and fixture date at **2026-12-04**. Set the same value in both windows; the test fixture rejects a missing or malformed value. The API uses the fixed date only when this variable is supplied; without it, normal system-local date behavior is retained. The suite uses the shared disposable database serially; run it against the API connected to that same database. Setup, execution, defects/retests, and manual checks are recorded in [the Lab 6 test record](docs/lab6-test-record.md). Requirement-to-test mapping is in [the Lab 6 traceability matrix](docs/lab6-traceability.md). Screenshots for MA6-01 and MA6-02 are in [`docs/lab6-evidence/`](docs/lab6-evidence/).
 
 ### Manual evidence
 
-The MA6-01 screenshots capture the API-offline message, the delayed loading state, and recovery. The MA6-02 screenshots capture the OpenAPI operation listing and a student created through a separate PowerShell HTTP request, followed by that student visible in the desktop app after refresh. The test record distinguishes what the images show from any interaction behavior not directly verified.
+The MA6-01 screenshots capture the API-offline message, delayed loading state, and recovery; the user also reports the app stayed responsive during the delay. The MA6-02 screenshots capture the OpenAPI operation listing and a student created through a separate PowerShell HTTP request, followed by that student visible in the desktop app after refresh.
 
 ---
 

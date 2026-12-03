@@ -14,11 +14,14 @@ namespace EquipmentBorrowing.Infrastructure.Repositories;
 public class EfBorrowingRepository : IBorrowingRepository
 {
     private readonly IDbContextFactory<EquipmentBorrowingDbContext> _contextFactory;
+    private readonly IBusinessClock _clock;
 
     public EfBorrowingRepository(
-        IDbContextFactory<EquipmentBorrowingDbContext> contextFactory)
+        IDbContextFactory<EquipmentBorrowingDbContext> contextFactory,
+        IBusinessClock clock)
     {
         _contextFactory = contextFactory;
+        _clock = clock;
     }
 
     public async Task AddAsync(
@@ -214,7 +217,7 @@ public class EfBorrowingRepository : IBorrowingRepository
     {
         if (equipmentIds.Count == 0 || equipmentIds.Distinct().Count() != equipmentIds.Count)
             throw new ArgumentException("Select one or more distinct equipment items.");
-        if (dueDate.Date <= DateTime.Today) throw new ArgumentException("Expected return date must be after today.");
+        if (dueDate.Date <= _clock.Today.ToDateTime(TimeOnly.MinValue)) throw new ArgumentException("Expected return date must be after today.");
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         try
@@ -230,7 +233,8 @@ public class EfBorrowingRepository : IBorrowingRepository
             var activeItems = await context.Borrowings.Where(b => ids.Contains(b.EquipmentId) && b.Status == BorrowingStatus.Active).Select(b => b.EquipmentId).ToListAsync(cancellationToken);
             if (items.Any(i => !i.IsAvailable) || activeItems.Count > 0) throw new EquipmentNotAvailableError("One or more selected items are no longer available. Refresh and try again.");
             foreach (var item in items) item.IsAvailable = false;
-            var records = items.Select(item => new Borrowing { StudentId = studentId, EquipmentId = item.Id, BorrowedOn = DateTime.Today, ExpectedReturnOn = dueDate.Date }).ToList();
+            var borrowedOn = _clock.Today.ToDateTime(TimeOnly.MinValue);
+            var records = items.Select(item => new Borrowing { StudentId = studentId, EquipmentId = item.Id, BorrowedOn = borrowedOn, ExpectedReturnOn = dueDate.Date }).ToList();
             context.Borrowings.AddRange(records);
             await context.SaveChangesAsync(cancellationToken);
             try { await transaction.CommitAsync(cancellationToken); }

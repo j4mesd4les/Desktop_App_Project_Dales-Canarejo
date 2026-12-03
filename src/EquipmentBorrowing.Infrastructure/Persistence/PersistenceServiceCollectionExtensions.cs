@@ -3,6 +3,7 @@ using EquipmentBorrowing.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace EquipmentBorrowing.Infrastructure.Persistence;
 
@@ -15,6 +16,7 @@ public static class PersistenceServiceCollectionExtensions
 {
     public static IServiceCollection AddPersistence(this IServiceCollection services)
     {
+        services.TryAddSingleton<IBusinessClock, SystemBusinessClock>();
         // A factory (instead of one shared DbContext) lets every repository
         // method create a short-lived context, which suits a desktop app whose
         // ViewModels live for the whole session.

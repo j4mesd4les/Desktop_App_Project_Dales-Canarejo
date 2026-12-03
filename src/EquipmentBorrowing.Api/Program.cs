@@ -12,6 +12,13 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
+var configuredLab6Date = Environment.GetEnvironmentVariable("LAB6_TEST_DATE");
+if (!string.IsNullOrWhiteSpace(configuredLab6Date))
+{
+    if (!DateOnly.TryParseExact(configuredLab6Date, "yyyy-MM-dd", out var fixedTestDate))
+        throw new InvalidOperationException("LAB6_TEST_DATE must use yyyy-MM-dd format.");
+    builder.Services.AddSingleton<IBusinessClock>(new FixedBusinessClock(fixedTestDate));
+}
 builder.Services.Configure<JsonOptions>(options =>
     options.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow);
 builder.Services.AddPersistence();
@@ -122,7 +129,7 @@ api.MapPost("/borrowings", async (HttpContext context, CancellationToken ct) =>
     var body = await ReadBody<CreateBorrowingRequest>(context.Request, ct);
     if (body.StudentId is null or <= 0 || body.EquipmentId is null or <= 0) throw new ApiInputException("studentId and equipmentId must be positive integers.");
     if (body.ExpectedReturnDate is null) throw new ApiInputException("expectedReturnDate is required.");
-    ValidateDueDate(body.ExpectedReturnDate.Value);
+    ValidateDueDate(body.ExpectedReturnDate.Value, app.Services.GetRequiredService<IBusinessClock>().Today);
     var service = context.RequestServices.GetRequiredService<BorrowEquipmentService>();
     var borrowing = await service.BorrowAsync(body.StudentId.Value, body.EquipmentId.Value, body.ExpectedReturnDate.Value.ToDateTime(TimeOnly.MinValue), ct);
     return Results.Created($"/api/v1/borrowings/{borrowing.Id}", await ToDtoAsync(borrowing, app.Services, ct));
@@ -136,7 +143,7 @@ api.MapPost("/checkout-requests", async (HttpContext context, CancellationToken 
     if (body.EquipmentIds.Distinct().Count() != body.EquipmentIds.Count) throw new ApiInputException("Duplicate equipment IDs are not allowed.");
     if (body.EquipmentIds.Any(id => id <= 0)) throw new ApiInputException("Equipment IDs must be positive integers.");
     if (body.ExpectedReturnDate is null) throw new ApiInputException("expectedReturnDate is required.");
-    ValidateDueDate(body.ExpectedReturnDate.Value);
+    ValidateDueDate(body.ExpectedReturnDate.Value, app.Services.GetRequiredService<IBusinessClock>().Today);
     var service = context.RequestServices.GetRequiredService<BorrowEquipmentService>();
     var rows = await service.BorrowMultipleAsync(body.StudentId.Value, body.EquipmentIds, body.ExpectedReturnDate.Value.ToDateTime(TimeOnly.MinValue), ct);
     var result = new List<BorrowingDto>();
@@ -211,9 +218,9 @@ static async Task<T> ReadBody<T>(HttpRequest request, CancellationToken cancella
     catch (InvalidOperationException) { throw new ApiInputException("The JSON request body is invalid."); }
 }
 
-static void ValidateDueDate(DateOnly dueDate)
+static void ValidateDueDate(DateOnly dueDate, DateOnly today)
 {
-    if (dueDate == default || dueDate <= DateOnly.FromDateTime(DateTime.Today)) throw new ApiInputException("Expected return date must be later than today.");
+    if (dueDate == default || dueDate <= today) throw new ApiInputException("Expected return date must be later than today.");
 }
 
 static StudentDto ToStudentDto(Student s) => new(s.Id, s.StudentNumber, s.Name, s.Contact, s.IsAllowedToBorrow);

@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using EquipmentBorrowing.Client;
@@ -109,7 +110,7 @@ public sealed class CatalogTests
         using var client = new HttpClient { BaseAddress = new Uri(baseUrl!) };
 
         await ResetFixtureAsync(connection);
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = Lab6TestDate;
         var expectedReturnDate = today.AddDays(2);
         var before = await SnapshotFreshAsync(connectionString!);
         using var createResponse = await client.PostAsJsonAsync("api/v1/borrowings",
@@ -183,7 +184,7 @@ public sealed class CatalogTests
         using var client = new HttpClient { BaseAddress = new Uri(baseUrl!) };
 
         await ResetFixtureAsync(connection);
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = Lab6TestDate;
         var before = await SnapshotFreshAsync(connectionString!);
 
         using var returnResponse = await client.PostAsJsonAsync("api/v1/borrowings/1/return", new ReturnRequest(), JsonOptions);
@@ -228,7 +229,7 @@ public sealed class CatalogTests
         using var client = new HttpClient { BaseAddress = new Uri(baseUrl!) };
 
         await ResetFixtureAsync(connection);
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = Lab6TestDate;
         var expectedReturnDate = today.AddDays(2);
         var before = await SnapshotFreshAsync(connectionString!);
 
@@ -272,7 +273,7 @@ public sealed class CatalogTests
         using var client = new HttpClient { BaseAddress = new Uri(baseUrl!) };
 
         await ResetFixtureAsync(connection);
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = Lab6TestDate;
         var before = await SnapshotFreshAsync(connectionString!);
 
         using var historyResponse = await client.GetAsync("api/v1/students/1/borrowings");
@@ -331,7 +332,7 @@ public sealed class CatalogTests
         using var client = new HttpClient { BaseAddress = new Uri(baseUrl!) };
 
         await ResetFixtureAsync(connection);
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = Lab6TestDate;
         var before = await SnapshotFreshAsync(connectionString!);
 
         using var activeResponse = await client.GetAsync("api/v1/equipment/1/borrowings");
@@ -552,7 +553,7 @@ public sealed class CatalogTests
         using var client = new HttpClient { BaseAddress = new Uri(baseUrl!) };
 
         await ResetFixtureAsync(connection);
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = Lab6TestDate;
         var expectedReturnDate = today.AddDays(2);
         var before = await SnapshotFreshAsync(connectionString!);
 
@@ -771,7 +772,7 @@ public sealed class CatalogTests
         var baseUrl = Environment.GetEnvironmentVariable("LAB6_API_BASE_URL");
         Assert.False(string.IsNullOrWhiteSpace(baseUrl), "Set LAB6_API_BASE_URL to the running API that uses this same Lab 6 database.");
         using var client = new HttpClient { BaseAddress = new Uri(baseUrl!) };
-        var dueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(2);
+        var dueDate = Lab6TestDate.AddDays(2);
 
         // Subcase 1: S3 has two active items; one single issue reaches three.
         await ResetFixtureAsync(connection);
@@ -828,7 +829,7 @@ public sealed class CatalogTests
 
         await ResetFixtureAsync(connection);
         var before = await SnapshotFreshAsync(connectionString!);
-        var dueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(2);
+        var dueDate = Lab6TestDate.AddDays(2);
 
         using (var malformedJson = new StringContent("{", Encoding.UTF8, "application/json"))
             await AssertErrorAsync(await client.PostAsync("api/v1/students", malformedJson), System.Net.HttpStatusCode.BadRequest, "invalid_request");
@@ -875,7 +876,7 @@ public sealed class CatalogTests
         {
             await InstallAfterWriteFailureAsync(connection);
             using var response = await client.PostAsJsonAsync("api/v1/checkout-requests",
-                new CheckoutRequest(4, [2, 6], DateOnly.FromDateTime(DateTime.Today).AddDays(2)), JsonOptions);
+                new CheckoutRequest(4, [2, 6], Lab6TestDate.AddDays(2)), JsonOptions);
             await AssertErrorAsync(response, System.Net.HttpStatusCode.InternalServerError, "server_error");
 
             var sequenceAfter = await BorrowingSequenceLastValueAsync(connectionString!);
@@ -904,7 +905,7 @@ public sealed class CatalogTests
         using var client = new HttpClient { BaseAddress = new Uri(baseUrl!) };
 
         await ResetFixtureAsync(connection);
-        var dueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(2);
+        var dueDate = Lab6TestDate.AddDays(2);
         var before = await SnapshotFreshAsync(connectionString!);
 
         using var observedResponse = await client.GetAsync("api/v1/equipment/2");
@@ -930,8 +931,12 @@ public sealed class CatalogTests
         Assert.Equal(afterFirstBorrow, await SnapshotFreshAsync(connectionString!));
         await AssertSingleActiveEquipmentStateAsync(connectionString!, 2, 1, 6, true);
 
-        await AssertDirectUniqueViolationAsync(connection,
-            "INSERT INTO \"Borrowings\" (\"StudentId\", \"EquipmentId\", \"BorrowedOn\", \"ExpectedReturnOn\", \"Status\", \"ReturnedOn\") VALUES (1,2,CURRENT_DATE,CURRENT_DATE+2,'Active',NULL)");
+        await using (var duplicateActiveInsert = new NpgsqlCommand(
+            "INSERT INTO \"Borrowings\" (\"StudentId\", \"EquipmentId\", \"BorrowedOn\", \"ExpectedReturnOn\", \"Status\", \"ReturnedOn\") VALUES (1,2,@testDate,@testDate+2,'Active',NULL)", connection))
+        {
+            duplicateActiveInsert.Parameters.AddWithValue("testDate", Lab6TestDate);
+            await AssertDirectUniqueViolationAsync(connection, duplicateActiveInsert);
+        }
         Assert.Equal(afterFirstBorrow, await SnapshotFreshAsync(connectionString!));
         await AssertSingleActiveEquipmentStateAsync(connectionString!, 2, 1, 6, true);
         Assert.NotEqual(before, afterFirstBorrow);
@@ -1018,7 +1023,7 @@ public sealed class CatalogTests
 
         var baseUrl = Environment.GetEnvironmentVariable("LAB6_API_BASE_URL");
         Assert.False(string.IsNullOrWhiteSpace(baseUrl), "Set LAB6_API_BASE_URL to the running API that uses this same Lab 6 database.");
-        var dueDate = DateOnly.FromDateTime(DateTime.Today).AddDays(2);
+        var dueDate = Lab6TestDate.AddDays(2);
 
         // E07a: simulate connection failure before an HTTP response exists.
         await ResetFixtureAsync(connection);
@@ -1094,7 +1099,7 @@ public sealed class CatalogTests
         using var client = new HttpClient { BaseAddress = new Uri(baseUrl!) };
 
         await ResetFixtureAsync(connection);
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = Lab6TestDate;
         var dueDate = today.AddDays(2);
 
         using var studentResponse = await client.PostAsJsonAsync("api/v1/students",
@@ -1207,7 +1212,7 @@ public sealed class CatalogTests
 
     private static async Task ResetFixtureAsync(NpgsqlConnection connection)
     {
-        const string sql = """
+        const string catalogSql = """
             TRUNCATE TABLE "Borrowings", "Equipment", "Students" RESTART IDENTITY CASCADE;
             INSERT INTO "Students" ("StudentNumber", "StudentNumberNormalized", "Name", "Contact", "IsAllowedToBorrow") VALUES
               ('ST-100','ST-100','Ada Cruz',NULL,TRUE),
@@ -1222,13 +1227,19 @@ public sealed class CatalogTests
               ('EQ-005','EQ-005','Microphone','Audio Visual',NULL,FALSE),
               ('EQ-006','EQ-006','Tripod','Photography',NULL,TRUE),
               ('EQ-007','EQ-007','Speaker','Audio Visual',NULL,TRUE);
-            INSERT INTO "Borrowings" ("StudentId", "EquipmentId", "BorrowedOn", "ExpectedReturnOn", "Status", "ReturnedOn") VALUES
-              (1,1,CURRENT_DATE-9,CURRENT_DATE-1,'Active',NULL),
-              (1,3,CURRENT_DATE-8,CURRENT_DATE+2,'Returned',CURRENT_DATE-2),
-              (3,4,CURRENT_DATE-7,CURRENT_DATE+2,'Active',NULL),
-              (3,5,CURRENT_DATE-7,CURRENT_DATE+2,'Active',NULL);
             """;
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using (var catalogCommand = new NpgsqlCommand(catalogSql, connection))
+            await catalogCommand.ExecuteNonQueryAsync();
+
+        const string borrowingSql = """
+            INSERT INTO "Borrowings" ("StudentId", "EquipmentId", "BorrowedOn", "ExpectedReturnOn", "Status", "ReturnedOn") VALUES
+              (1,1,@testDate-9,@testDate-1,'Active',NULL),
+              (1,3,@testDate-8,@testDate+2,'Returned',@testDate-2),
+              (3,4,@testDate-7,@testDate+2,'Active',NULL),
+              (3,5,@testDate-7,@testDate+2,'Active',NULL);
+            """;
+        await using var command = new NpgsqlCommand(borrowingSql, connection);
+        command.Parameters.AddWithValue("testDate", Lab6TestDate);
         await command.ExecuteNonQueryAsync();
     }
 
@@ -1236,6 +1247,17 @@ public sealed class CatalogTests
     {
         await using var command = new NpgsqlCommand("TRUNCATE TABLE \"Borrowings\", \"Equipment\", \"Students\" RESTART IDENTITY CASCADE", connection);
         await command.ExecuteNonQueryAsync();
+    }
+
+    private static DateOnly Lab6TestDate
+    {
+        get
+        {
+            var value = Environment.GetEnvironmentVariable("LAB6_TEST_DATE");
+            if (!DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+                throw new InvalidOperationException("Set LAB6_TEST_DATE to the fixed yyyy-MM-dd test date used by the API and PostgreSQL fixture.");
+            return date;
+        }
     }
 
     private static async Task<string> SnapshotAsync(NpgsqlConnection connection)
@@ -1374,6 +1396,16 @@ public sealed class CatalogTests
         Assert.Equal(1, reader.GetInt32(9));
         Assert.Equal("Active", reader.GetString(10));
         Assert.False(await reader.ReadAsync(), "The original borrowing relationship must remain unchanged.");
+    }
+
+    private static async Task AssertDirectUniqueViolationAsync(NpgsqlConnection connection, NpgsqlCommand command)
+    {
+        await using var transaction = await connection.BeginTransactionAsync();
+        command.Connection = connection;
+        command.Transaction = transaction;
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, exception.SqlState);
+        await transaction.RollbackAsync();
     }
 
     private static async Task AssertDirectUniqueViolationAsync(NpgsqlConnection connection, string sql)
