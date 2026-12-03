@@ -1,5 +1,41 @@
 # Campus Equipment Borrowing System
 
+## Laboratory Activity 6 — Automated verification and regression testing
+
+Activity 6 adds a 22-case xUnit integration suite for the versioned API. Tests send HTTP requests to the running API and verify persisted state in PostgreSQL through fresh connections. The suite covers the Lab 4 use cases UC-01–09 and UC-12–16, the API error and transaction cases, and persistence across fresh connections. The Lab 5 `lab5-submitted` tag is the baseline; the Lab 6 submission tag is to be created after final review.
+
+### Run the Lab 6 suite
+
+Use a dedicated PostgreSQL database named `equipment_borrowing_lab6_test`. Do not point this suite at the Lab 5 database or a database containing user data: each test resets its fixture, and the test code verifies the exact database name before writing. From the repository root, set the connection string and apply the committed migration:
+
+```powershell
+$env:EQUIPMENTBORROWING_CONNECTION_STRING = "Host=localhost;Port=5432;Database=equipment_borrowing_lab6_test;Username=postgres;Password=YOUR_LOCAL_PASSWORD"
+dotnet ef database update --project src/EquipmentBorrowing.Infrastructure --startup-project src/EquipmentBorrowing.Api
+```
+
+Start the API in one PowerShell window using that same connection string:
+
+```powershell
+$env:EQUIPMENTBORROWING_CONNECTION_STRING = "Host=localhost;Port=5432;Database=equipment_borrowing_lab6_test;Username=postgres;Password=YOUR_LOCAL_PASSWORD"
+dotnet run --project src/EquipmentBorrowing.Api
+```
+
+In a second PowerShell window, also from the repository root, run:
+
+```powershell
+$env:LAB6_API_BASE_URL = "http://localhost:5080/"
+$env:LAB6_TEST_CONNECTION_STRING = "Host=localhost;Port=5432;Database=equipment_borrowing_lab6_test;Username=postgres;Password=YOUR_LOCAL_PASSWORD"
+dotnet test tests/EquipmentBorrowing.ApiTests/EquipmentBorrowing.ApiTests.csproj
+```
+
+The verified full run passed **22/22 tests**. The suite uses the shared disposable database serially; run it against the API connected to that same database. Setup, execution, defects/retests, and manual checks are recorded in [the Lab 6 test record](docs/lab6-test-record.md). Requirement-to-test mapping is in [the Lab 6 traceability matrix](docs/lab6-traceability.md). Screenshots for MA6-01 and MA6-02 are in [`docs/lab6-evidence/`](docs/lab6-evidence/).
+
+### Manual evidence
+
+The MA6-01 screenshots capture the API-offline message, the delayed loading state, and recovery. The MA6-02 screenshots capture the OpenAPI operation listing and a student created through a separate PowerShell HTTP request, followed by that student visible in the desktop app after refresh. The test record distinguishes what the images show from any interaction behavior not directly verified.
+
+---
+
 ## Laboratory Activity 5 — API-backed workflows and acceptance
 
 This activity continues the Campus Equipment Borrowing System from Laboratories 1-4. It preserves the required equipment, student, borrowing, return, multi-item checkout, and history workflows while moving desktop data access behind a versioned ASP.NET Core API. The desktop makes asynchronous JSON requests through the Client project. The API owns EF Core and PostgreSQL access.

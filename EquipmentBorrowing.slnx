@@ -10,5 +10,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EquipmentBorrowing.Tests/EquipmentBorrowing.Tests.csproj" />
+    <Project Path="tests/EquipmentBorrowing.ApiTests/EquipmentBorrowing.ApiTests.csproj" />
   </Folder>
 </Solution>
