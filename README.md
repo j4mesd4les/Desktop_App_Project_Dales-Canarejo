@@ -600,68 +600,135 @@ borrow, an item that is not available).
 
 ---
 
-## Laboratory Activity 5 — API and acceptance work
+## Laboratory Activity 5 — API-backed workflows and acceptance
 
-The desktop app now sends asynchronous JSON requests to a separate ASP.NET Core API. PostgreSQL and EF Core are composed by the API; the Avalonia project does not reference Infrastructure, Npgsql, or `DbContext`.
+This activity continues the Campus Equipment Borrowing System from Laboratories 1-4. It preserves the required equipment, student, borrowing, return, multi-item checkout, and history workflows while moving desktop data access behind a versioned ASP.NET Core API. The desktop makes asynchronous JSON requests through the Client project. The API owns EF Core and PostgreSQL access.
 
-### Start the API and desktop app
+All 16 API operations are implemented and described in the [API contract](docs/lab5-api-contract.md) and [OpenAPI document](src/EquipmentBorrowing.Api/openapi.v1.json). The API uses UTF-8 JSON under `/api/v1`; errors have a stable `{ code, message }` shape. Dates use the API host's local calendar date.
 
-Apply the committed PostgreSQL migrations once, with `EQUIPMENTBORROWING_CONNECTION_STRING` set in the same PowerShell session. Keep the connection string local and do not commit it.
+### Setup for the API and PostgreSQL version
+
+Prerequisites: .NET 10 SDK, PostgreSQL, and `psql`. Run commands from the repository root. Install the EF Core command-line tool once:
+
+```powershell
+dotnet tool install --global dotnet-ef --version 10.0.12
+```
+
+Create the disposable `equipment_borrowing_lab5_test` database. Set the connection string only in the PowerShell window that runs the migration or API; replace the placeholder locally and do not commit it:
 
 ```powershell
 $env:EQUIPMENTBORROWING_CONNECTION_STRING = "Host=localhost;Port=5432;Database=equipment_borrowing_lab5_test;Username=postgres;Password=YOUR_LOCAL_PASSWORD"
-dotnet tool install --global dotnet-ef --version 10.0.12
 dotnet ef database update --project src/EquipmentBorrowing.Infrastructure --startup-project src/EquipmentBorrowing.Api
 ```
 
-The database must be named `equipment_borrowing_lab5_test` to use the guarded acceptance-data reset script. Create it as a disposable local database first. Run the API in one PowerShell window:
+The migration command was verified against a separate empty scratch database. The first attempt identified a missing `Microsoft.EntityFrameworkCore.Design` reference in the API startup project; the API project now includes the private 10.0.12 reference, and the migration applied successfully.
+
+Start the API in one PowerShell window:
 
 ```powershell
-cd "C:\path\to\labs1-3"
 $env:EQUIPMENTBORROWING_CONNECTION_STRING = "Host=localhost;Port=5432;Database=equipment_borrowing_lab5_test;Username=postgres;Password=YOUR_LOCAL_PASSWORD"
 dotnet run --project src/EquipmentBorrowing.Api
 ```
 
-The API listens at `http://localhost:5080`; its OpenAPI document is at `http://localhost:5080/openapi/v1.json`. Set the client URL only if the API uses a different address, then run the desktop in another window:
+The API listens at `http://localhost:5080`; OpenAPI is served at `http://localhost:5080/openapi/v1.json`. Run the desktop app in another window:
 
 ```powershell
 $env:EQUIPMENTBORROWING_API_BASE_URL = "http://localhost:5080/"
 dotnet run --project src/EquipmentBorrowing.Desktop
 ```
 
-To prepare the reference acceptance dataset, connect `psql` to the disposable database and run `\i docs/lab5-test-data.sql`. The script checks the current database name and refuses to reset a database with another name. It inserts the reference students, equipment, active/returned loans and relative dates, and prints query results for a fresh-state check. Reset it before each acceptance scenario as directed by the reference document.
+To reset the acceptance dataset, connect `psql` to the disposable test database and run `\i docs/lab5-test-data.sql`. The script refuses to reset any database except `equipment_borrowing_lab5_test`. It recreates four students, seven equipment items, and four active/returned borrowing records with relative dates. Reset before each acceptance scenario.
 
-### Activity 5 records
+### Lab 5 scope
 
-- Endpoint descriptions: [`docs/lab5-api-contract.md`](docs/lab5-api-contract.md)
-- OpenAPI contract: [`src/EquipmentBorrowing.Api/openapi.v1.json`](src/EquipmentBorrowing.Api/openapi.v1.json)
-- API-to-use-case traceability and baseline: [`docs/lab5-traceability.md`](docs/lab5-traceability.md)
-- Honest T01–T08 status/evidence log: [`docs/lab5-test-record.md`](docs/lab5-test-record.md)
-- Disposable PostgreSQL reset: [`docs/lab5-test-data.sql`](docs/lab5-test-data.sql)
-- T05-only failure trigger and cleanup: [`docs/lab5-fault-injection.sql`](docs/lab5-fault-injection.sql), [`docs/lab5-fault-cleanup.sql`](docs/lab5-fault-cleanup.sql)
-
-### Submission and deliverables
-
-The Activity 5 hand-in package and its current evidence are:
-
-| Deliverable | Location / current status |
+| API group | Included behavior |
 |---|---|
-| API implementation and contract | `src/EquipmentBorrowing.Api/`, `src/EquipmentBorrowing.Client/`, and `src/EquipmentBorrowing.Contracts/`; the API contract and OpenAPI document describe all 16 operations. |
-| Desktop/API architecture | Desktop calls the API through the Client project and has no Infrastructure, EF Core, or PostgreSQL project reference. The T07 dependency walkthrough is in [lab5-traceability.md](docs/lab5-traceability.md) and [lab5-test-record.md](docs/lab5-test-record.md). |
-| Database setup and migration | Migration and disposable test data are in Infrastructure and [lab5-test-data.sql](docs/lab5-test-data.sql). The README migration command was verified against a new empty scratch database after adding the EF Design package to the API startup project. |
-| Acceptance cases T01-T06 | Passing final requests, responses, database snapshots, restart checks, rollback proof, and trigger cleanup are recorded in [transcript-20261203-0737.md](docs/lab5-evidence/transcript-20261203-0737.md). |
-| T07 desktop walkthrough | Eight screenshots in `docs/lab5-evidence/T07-*.png` cover student/equipment management, single borrow and return, multi-item checkout, history, and an API-created student appearing in the app. |
-| T08 failures and recovery | Passing transcript: [transcript-20261203-0748.md](docs/lab5-evidence/transcript-20261203-0748.md). UI screenshots: `T08-api-unreachable.png` and `T08-recovered.png`. |
-| Test results, failures, fixes, and retests | [lab5-test-record.md](docs/lab5-test-record.md) and the dated transcripts. These distinguish no API response from a safe HTTP 500 and include the rollback and migration-tooling fixes. |
-| Use-case traceability and architecture | [lab5-traceability.md](docs/lab5-traceability.md) maps use cases to rules, routes, code paths, and evidence. |
-| Lab 4 baseline | The traceability document currently lists `fd09490e5cd7b2e62bcb79e78609cb3d6fc4dc9b` as the baseline candidate. Confirm that this matches the exact Lab 4 version submitted; identify later additions such as commit `50e0782` as post-submission if they were not in that version. |
-| Contract deviation | The optional equipment `type` field is retained for Lab 4 continuity and is documented in the traceability table; disclose it as an extension beyond the published API contract. |
-| Student identity | The student reports that the required name and student ID were added to the private submission comment. Each partner submits separately and includes both names and IDs when applicable; personal identifiers are not copied into this repository. |
-| Final version | The `lab5-submitted` tag is present, and the completed Lab 5 branch has been merged into `main`. |
+| API-01-09 | Equipment and student lists/details, student search, registration and updates, eligibility changes, equipment registration and protected descriptive updates. |
+| API-10-13 | Single borrow, transactional multi-item checkout, return, and borrowing detail. |
+| API-14-16 | Borrowing search, status filtering, sorting, student history, and equipment history. |
 
-Before hand-in, confirm the Lab 4 baseline candidate above against the snapshot actually submitted. The T07 visual record is screenshots; no separate video file is stored here.
+The desktop keeps the Lab 4 workflows: browse and filter equipment, register and edit students and equipment, borrow one or several items, return active loans, and inspect histories. Desktop has no Infrastructure, EF Core, Npgsql, or database-context project reference.
 
----
+### Using the app
+
+- **Equipment:** choose a student and due date, then borrow an available item. For multi-item checkout, enter the selection mode, select two or more available items, and confirm. The page reloads when opened and has a Refresh button.
+- **Active Borrowings:** return a selected active loan. Search all active and returned records, filter by status, sort by date, or load a student's or equipment item's history.
+- **Student Management:** register students, edit a selected student's details, and manage borrowing eligibility.
+- **Equipment Management:** register equipment and edit its descriptive fields. Availability is changed through borrowing and return workflows.
+
+
+### Acceptance tests and evidence
+
+| Test | Coverage | Result and evidence |
+|---|---|---|
+| T01 | Independent API reads and database state | Passed; final API responses, snapshots, and restart checks are in [transcript-20261203-0737.md](docs/lab5-evidence/transcript-20261203-0737.md). |
+| T02-T04 | Student and equipment management; single borrow, return, and restart persistence | Passed in the same final transcript, with database readbacks. |
+| T05 | Multi-item checkout, limits, rejected requests, forced failure and rollback | Passed; transcript records the safe 500, unchanged database state, sequence proof, and trigger cleanup. |
+| T06 | Borrowing histories, search, filters, and sorting | Passed in the final transcript, with database snapshots. |
+| T07 | Desktop walkthrough and independent API write | Captured in the screenshots below; the PowerShell-created student appears in the desktop app after its list reload. |
+| T08 | API unreachable, server/database error, and recovery | Passed in [transcript-20261203-0748.md](docs/lab5-evidence/transcript-20261203-0748.md), with UI screenshots below. |
+
+Earlier transcripts remain in `docs/lab5-evidence/` as run history. [The test execution record](docs/lab5-test-record.md) records outcomes, failures, fixes, retests, and the clean-database migration check. The [traceability and baseline record](docs/lab5-traceability.md) maps use cases to rules, routes, code paths, and evidence.
+
+### T07 desktop walkthrough screenshots
+
+Student registration and edit:
+
+![Student management](docs/lab5-evidence/T07-01-student.png)
+
+Equipment registration and edit:
+
+![Equipment management](docs/lab5-evidence/T07-02-equipment.png)
+
+Single borrow and return states:
+
+![Single borrow state](docs/lab5-evidence/T07-03-single-borrow-return_after.png)
+
+![Returned item state](docs/lab5-evidence/T07-03-single-borrow-return_before.png)
+
+Multi-item checkout:
+
+![Multi-item checkout](docs/lab5-evidence/T07-04-multi-checkout.png)
+
+Student and equipment histories:
+
+![Borrowing histories](docs/lab5-evidence/T07-05-histories.png)
+
+Independent API create and app refresh:
+
+![Student created through the API](docs/lab5-evidence/T07-06-api-create-powershell.png)
+
+![API-created student loaded in the app](docs/lab5-evidence/T07-07-api-create-visible-in-app.png)
+
+### T08 failure and recovery screenshots
+
+![API unreachable message](docs/lab5-evidence/T08-api-unreachable.png)
+
+![Equipment list after API recovery](docs/lab5-evidence/T08-recovered.png)
+
+### Architecture and data integrity
+
+```text
+Avalonia View -> ViewModel -> HTTP Client -> ASP.NET Core API
+                                      -> Application services -> repositories
+                                      -> EF Core -> PostgreSQL
+```
+
+The API validates request syntax and business rules and returns 400, 404, 405, or 409 as appropriate. Unexpected database failures return a safe 500 response. When the API is unreachable, the desktop reports a transport failure separately from an HTTP error.
+
+Multi-item checkout rechecks student eligibility, the active borrowing limit, equipment existence, and availability inside a PostgreSQL transaction. It locks the relevant rows and writes the borrowings and availability changes together. Return locks the borrowing and updates its status and equipment availability together. A forced database error in T05 verifies rollback; the failure trigger is removed by `docs/lab5-fault-cleanup.sql` after the test.
+
+The desktop uses asynchronous API calls and reloads lists when opening the relevant pages. The independent-create screenshots show the API response and the new student after the app reloads its list.
+
+### Submission notes
+
+The Activity 5 package includes the API source, API contract and OpenAPI document, database migration and reset/fault scripts, T01-T08 results, UI screenshots, the test execution record, and the architecture/traceability record. The `lab5-submitted` tag is present and the completed branch is merged into `main`.
+
+The student confirmed that their name and student ID are in the private submission comment. Each partner submits separately and includes both names and IDs when applicable; personal identifiers are not repeated in this README.
+
+The optional equipment `type` request field is retained for Lab 4 continuity and is an additive extension beyond the published API contract. It is documented in the API contract and traceability record.
+
+The traceability record currently lists `fd09490e5cd7b2e62bcb79e78609cb3d6fc4dc9b` as the Lab 4 baseline candidate. Confirm that this is the exact snapshot submitted for Lab 4; if later commit `50e0782` was not included in that submission, identify its screenshots as post-submission additions. The T07 visual walkthrough is stored as screenshots; no separate video recording is in this repository.
 
 ## 18. Architectural Reflection (Laboratory Activity 3)
 
