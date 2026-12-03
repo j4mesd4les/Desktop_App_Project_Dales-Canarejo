@@ -23,7 +23,7 @@ The Avalonia Desktop project references Domain, Application, Contracts, and Clie
 
 ## Build and protocol checks
 
-These checks are separate from T01-T08 and were recorded during project setup; they were not rerun as part of the December 3 acceptance run.
+These checks are separate from T01-T08. The restore and initial build/protocol checks were recorded during project setup; the clean-database migration check below was completed after the final acceptance run.
 
 | Check | Observed result |
 |---|---|
@@ -31,6 +31,7 @@ These checks are separate from T01-T08 and were recorded during project setup; t
 | `dotnet build EquipmentBorrowing.slnx --no-restore -m:1 -nodeReuse:false` | Passed, 0 warnings and 0 errors during project setup. |
 | Existing console borrowing demonstration | Passed during project setup; borrow made equipment unavailable, return made it available, and repeated/missing returns were rejected. |
 | `GET /openapi/v1.json` | Returned parseable OpenAPI 3.1 JSON and all 16 API operation IDs. |
+| README EF migration command | First attempt exposed the missing EF Core Design reference in the API startup project. After adding a private 10.0.12 reference, `dotnet ef database update --project src/EquipmentBorrowing.Infrastructure --startup-project src/EquipmentBorrowing.Api` succeeded on the new empty database `equipment_borrowing_lab5_migration_check_003130a`; the initial PostgreSQL migration was applied. |
 | Unknown route / wrong method | Returned 404 / 405 with safe JSON errors. |
 | Malformed JSON on POST | After deferring database service resolution until body validation, retest returned 400. |
 | Database-backed GET with connection string unset | Returned a safe 500 JSON response, distinct from an unreachable API. |

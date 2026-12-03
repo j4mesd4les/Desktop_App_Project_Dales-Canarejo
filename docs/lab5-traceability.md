@@ -33,4 +33,4 @@ The dependency boundary is visible in `src/EquipmentBorrowing.Desktop/EquipmentB
 
 ## Submission identity
 
-The laboratory sheet asks an individual submission to identify the student by full name and student ID, or a pair by both members' names and IDs. Add the correct identity in the requested private submission comment before submitting; no identity was guessed or committed here.
+The laboratory sheet asks an individual submission to identify the student by full name and student ID, or a pair by both members' names and IDs. Completed: the student confirmed that the required identity was added to the private submission comment. Personal identity details are not repeated in this repository.
