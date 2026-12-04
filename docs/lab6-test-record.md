@@ -63,6 +63,37 @@ These were test assertion defects, not confirmed application defects. The full c
 
 All 22 objectives above passed on the fixed-date current revision. The concise console output is retained in the evidence folder.
 
+### Expected and observed outcomes
+
+| Objective | Expected outcome | Observed outcome | Status/evidence |
+|---|---|---|---|
+| TC6-U01 | HTTP 200 returns the seven fixture equipment rows with exact identifiers, names, and availability; empty catalog returns `[]`; reads do not mutate data. | Exact seeded rows and empty array returned; before/after database snapshots matched. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U02 | `available=true` includes only available E2/E3/E6/E7; returns `[]` when none are available. | Both result sets matched; database state stayed unchanged by reads. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U03 | Borrow S4/E2 due D+2; expect 201, Location, active record, correct date, and unavailable E2 in fresh PostgreSQL state. | Response and Location identified the created borrowing; fresh readback matched S4/E2, dates, active state, and unavailable equipment. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U04 | Active search returns exactly E1/E4/E5 with the correct related students and excludes returned E3. | The exact active IDs and related names matched. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U05 | Return S1/E1 with status Returned and date D; keep borrowing identity/history, make E1 available; repeat return is 409 without more changes. | First return and fresh database readback matched; repeat returned 409 and the post-return snapshot remained unchanged. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U06 | Checkout S4/E2+E6 returns 201 with two borrowings and both equipment rows unavailable atomically. | Both borrowing records/references and both unavailable states matched fresh PostgreSQL reads. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U07 | S1 history has its active and returned records; S4 history is empty; missing student history is 404. | IDs, statuses, dates, empty array, and 404 matched. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U08 | E1/E3 histories include their active/returned borrowing; E2 is empty; missing equipment history is 404. | Related IDs, statuses, dates, empty array, and 404 matched. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U09 | Search, status, sort, direction, combined filters, reset, and tie ordering return deterministic expected IDs. | Each filtered and sorted ID sequence matched, including deterministic ties. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U12 | Register a student with 201 and Location, default eligibility, and a durable row visible through GET/fresh connection. | Created student values/default and independent persisted row matched assertions. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U13 | Edit student fields while preserving identity and borrowing relationships. | Updated values were returned; identity and history remained unchanged in reads. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U14 | Ineligible student cannot borrow; return then re-enable eligibility; a subsequent borrow succeeds. | Rejection, return date, eligibility update, successful new loan, and persisted state matched. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U15 | Register equipment with 201 and Location, default available state; duplicate identifier is rejected. | New equipment/default and durable row matched; duplicate returned the expected conflict. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-U16 | Edit equipment description while preserving identifier, availability, and borrowing history. | Updated description was persisted; protected availability and relationship remained unchanged. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-E01 | Normalized duplicate student/equipment identifiers are rejected by HTTP and PostgreSQL uniqueness constraints; counts remain unchanged. | API duplicates conflicted; direct PostgreSQL duplicate inserts raised unique violations; fresh counts were unchanged. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-E02 | Borrowing limit boundary succeeds; exceeding it returns 409 and causes no partial checkout. | Boundary records/states matched; over-limit request conflicted and fresh snapshots stayed unchanged. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-E03 | Malformed/invalid requests, unknown route, unsupported method, and business conflict return safe 400/404/405/409 responses without writes. | Expected status/error bodies and unchanged database snapshots matched. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-E04 | Injected PostgreSQL failure after checkout writes returns safe 500 and rolls back all borrowing/availability changes. | Failure was reached after insert; HTTP 500 returned; independent state matched baseline, with only the sequence advancing. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-E05 | A stale checkout conflicts; direct PostgreSQL insert cannot create a second active borrowing for the same equipment. | Stale request returned 409; direct insert raised a unique violation; fresh state showed no partial changes. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-E06 | Optional fields clear when sent as null; invalid/protected edits are rejected and leave rows unchanged. | Nulls persisted; rejected edits preserved the before-state. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-E07 | Distinguish unreachable transport, reachable server error, and lost acknowledgement; do not retry an unknown outcome before checking state. | Client surfaced separate outcomes with no automatic retry; the real API write behind the lost-ack simulation was found by independent state verification. | Passed; `CatalogTests.cs`, fixed-date run output |
+| TC6-E08 | Create and return remain visible in detail/history and PostgreSQL through fresh connections; state survives actual API restart. | Automated fresh-connection assertions passed. Separately, after a supervised restart, GET and SQL readback agreed on borrowing 5 as Returned and equipment available. | Passed; `CatalogTests.cs`, fixed-date run output, and manual restart record above |
+
+### Test-double scope and limits
+
+E07 uses two custom `HttpMessageHandler` test doubles. `FailingTransportHandler` throws before forwarding a request, so it verifies the desktop client's transport-error classification and single-attempt behavior; by itself it does not demonstrate a real network outage or exercise the API. The real PostgreSQL-backed E07 server-failure subcase separately covers a reachable HTTP 500 and database state. `CommitThenLoseAcknowledgementHandler` forwards the request to the real API, consumes its successful response, then simulates response loss. This verifies the client's unknown-outcome response/no-retry behavior and that an independent read finds the committed change. It does not simulate a connection drop during PostgreSQL COMMIT or prove a genuinely ambiguous database commit. E04 separately verifies rollback after a known database failure.
+
 ## Manual checks and evidence
 
 | Check | Expected/observed result and evidence |
